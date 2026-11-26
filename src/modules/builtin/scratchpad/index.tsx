@@ -124,7 +124,7 @@ export const scratchpadModule: FlowDeckModule = {
     icon: "sticky-note",
     permissions: ["local_storage", "clipboard"],
     defaultEnabled: true,
-    defaultPinned: true,
+    defaultPinned: false,
     settingsSchema: [
       {
         key: "fontStyle",

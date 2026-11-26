@@ -28,7 +28,9 @@ import { cn, formatBytes } from "@/lib/cn";
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
+import { useTimerStore } from "@/stores/useTimerStore";
 import { useToastStore } from "@/stores/useToastStore";
+import { useWidgetsStore } from "@/stores/useWidgetsStore";
 import { useWorkflowsStore } from "@/stores/useWorkflowsStore";
 import type { AccentColor, GlassStrength, ThemePreset } from "@/types/core";
 
@@ -64,17 +66,17 @@ type SettingsTab = "appearance" | "dashboard" | "ai" | "behavior" | "storage";
 
 export function SettingsPage() {
   const settings = useAppStore((s) => s.settings);
-  const layout = useAppStore((s) => s.layout);
   const storageInfo = useAppStore((s) => s.storageInfo);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const resetSettings = useAppStore((s) => s.resetSettings);
-  const saveLayout = useAppStore((s) => s.saveLayout);
-  const resetLayout = useAppStore((s) => s.resetLayout);
   const refreshActivity = useAppStore((s) => s.refreshActivity);
   const bootstrap = useAppStore((s) => s.bootstrap);
   const loadModules = useModulesStore((s) => s.loadModules);
   const loadWorkflows = useWorkflowsStore((s) => s.loadWorkflows);
   const loadTriggers = useWorkflowsStore((s) => s.loadTriggers);
+  const loadWidgetsForWorkspace = useWidgetsStore((s) => s.loadForWorkspace);
+  const soundEnabled = useTimerStore((s) => s.soundEnabled);
+  const setSoundEnabled = useTimerStore((s) => s.setSoundEnabled);
   const pushToast = useToastStore((s) => s.push);
 
   const [tab, setTab] = useState<SettingsTab>("appearance");
@@ -83,6 +85,7 @@ export function SettingsPage() {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [backupPath, setBackupPath] = useState("");
   const [restorePath, setRestorePath] = useState("");
+  const [launchOnStartup, setLaunchOnStartup] = useState(false);
   const [hotkeyInput, setHotkeyInput] = useState(
     settings.globalHotkey ?? "Alt+Space"
   );
@@ -91,6 +94,10 @@ export function SettingsPage() {
   useEffect(() => {
     setHotkeyInput(settings.globalHotkey ?? "Alt+Space");
   }, [settings.globalHotkey]);
+
+  useEffect(() => {
+    void api.getLaunchOnStartup().then(setLaunchOnStartup).catch(() => {});
+  }, []);
 
   const applyGlobalHotkey = async (nextHotkey: string) => {
     setSavingHotkey(true);
@@ -337,38 +344,34 @@ export function SettingsPage() {
                   />
                 </div>
 
-                <div className="space-y-2 border-t border-zinc-800/70 pt-4">
-                  <div className="text-xs font-medium text-zinc-300">
-                    Active Workspace Widgets
-                  </div>
-                  {layout.map((widget) => (
-                    <div
-                      key={widget.id}
-                      className="flex items-center justify-between rounded-lg border border-zinc-800/70 bg-zinc-950/60 px-3 py-2 text-xs"
-                    >
-                      <span className="font-mono text-zinc-300">{widget.id}</span>
-                      <Switch
-                        checked={widget.visible}
-                        onCheckedChange={(visible) => {
-                          const next = layout.map((w) =>
-                            w.id === widget.id ? { ...w, visible } : w
-                          );
-                          void saveLayout(next);
-                        }}
-                        ariaLabel={`Toggle ${widget.id} visibility`}
-                      />
+                <div className="flex items-center justify-between border-t border-white/[0.08] pt-4">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      Focus timer completion chime
                     </div>
-                  ))}
+                    <div className="text-xs text-zinc-500">
+                      Play a soft offline bell sound when your Hourglass or Pomodoro timer finishes.
+                    </div>
+                  </div>
+                  <Switch
+                    checked={soundEnabled}
+                    onCheckedChange={setSoundEnabled}
+                    ariaLabel="Toggle focus timer completion chime"
+                  />
                 </div>
 
-                <div className="border-t border-zinc-800/70 pt-4">
+                <div className="border-t border-white/[0.08] pt-4">
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => void resetLayout()}
+                    onClick={async () => {
+                      await api.resetWorkspaceWidgets(settings.activeWorkspaceId);
+                      await loadWidgetsForWorkspace(settings.activeWorkspaceId);
+                      pushToast("Board widgets reset to defaults", "success");
+                    }}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Reset Active Workspace Layout
+                    Reset Active Board to Default Widgets
                   </Button>
                 </div>
               </CardContent>
@@ -403,6 +406,38 @@ export function SettingsPage() {
                       void updateSettings({ minimizeToTray })
                     }
                     ariaLabel="Toggle minimize to system tray"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between border-t border-white/[0.08] pt-4">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      Launch FlowDeck on Windows Startup
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Automatically start FlowDeck when you sign in to Windows so your hotkey and clipboard history are always ready.
+                    </div>
+                  </div>
+                  <Switch
+                    checked={launchOnStartup}
+                    onCheckedChange={async (next) => {
+                      try {
+                        const saved = await api.setLaunchOnStartup(next);
+                        setLaunchOnStartup(saved);
+                        pushToast(
+                          saved
+                            ? "FlowDeck will launch on Windows startup"
+                            : "Removed FlowDeck from Windows startup",
+                          "success"
+                        );
+                      } catch (err) {
+                        pushToast(
+                          err instanceof Error ? err.message : String(err),
+                          "error"
+                        );
+                      }
+                    }}
+                    ariaLabel="Toggle launch on Windows startup"
                   />
                 </div>
 

@@ -22,9 +22,14 @@ import { cn, formatBytes, formatRelativeDate } from "@/lib/cn";
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
+import { playTimerChime, useTimerStore } from "@/stores/useTimerStore";
 import { useWidgetsStore } from "@/stores/useWidgetsStore";
 import type { LauncherItem, WidgetInstance } from "@/types/core";
+import { AmbientMixerWidget } from "@/widgets/AmbientMixerWidget";
+import { DailyIntentionWidget } from "@/widgets/DailyIntentionWidget";
 import { HourglassWidget } from "@/widgets/HourglassWidget";
+import { QuickCalcWidget } from "@/widgets/QuickCalcWidget";
+import { WorldClockWidget } from "@/widgets/WorldClockWidget";
 
 interface WidgetRenderProps {
   instance: WidgetInstance;
@@ -33,16 +38,33 @@ interface WidgetRenderProps {
 }
 
 function ClockFocusWidget({
+  widgetId,
   clock24h,
   focused,
 }: {
+  widgetId: string;
   clock24h: boolean;
   focused?: boolean;
 }) {
   const [now, setNow] = useState(() => new Date());
-  const [preset, setPreset] = useState(25);
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
+  const ensureTimer = useTimerStore((s) => s.ensureTimer);
+  const patchTimer = useTimerStore((s) => s.patchTimer);
+  const soundEnabled = useTimerStore((s) => s.soundEnabled);
+  const timerState = useTimerStore((s) => s.timers[widgetId]);
+
+  useEffect(() => {
+    ensureTimer(widgetId, { durationMinutes: 25, autoLoop: false });
+  }, [widgetId, ensureTimer]);
+
+  const preset = timerState?.durationMinutes ?? 25;
+  const running = timerState?.running ?? false;
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    Math.ceil(
+      (useTimerStore.getState().timers[widgetId]
+        ? useTimerStore.getState().getLiveRemainingMs(widgetId)
+        : 25 * 60 * 1000) / 1000
+    )
+  );
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -50,18 +72,21 @@ function ClockFocusWidget({
   }, []);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      setSecondsLeft(Math.ceil((timerState?.remainingMs ?? preset * 60 * 1000) / 1000));
+      return;
+    }
     const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+      const liveMs = useTimerStore.getState().getLiveRemainingMs(widgetId);
+      const nextSecs = Math.ceil(liveMs / 1000);
+      setSecondsLeft(nextSecs);
+      if (liveMs <= 0) {
+        patchTimer(widgetId, { running: false, remainingMs: 0 });
+        if (soundEnabled) playTimerChime();
+      }
+    }, 500);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, widgetId, patchTimer, soundEnabled, timerState?.remainingMs, preset]);
 
   const timeStr = now.toLocaleTimeString([], {
     hour: "2-digit",
@@ -103,8 +128,11 @@ function ClockFocusWidget({
                 key={m}
                 type="button"
                 onClick={() => {
-                  setRunning(false);
-                  setPreset(m);
+                  patchTimer(widgetId, {
+                    running: false,
+                    durationMinutes: m,
+                    remainingMs: m * 60 * 1000,
+                  });
                   setSecondsLeft(m * 60);
                 }}
                 className={cn(
@@ -126,7 +154,12 @@ function ClockFocusWidget({
           <Button
             size="sm"
             variant={running ? "secondary" : "primary"}
-            onClick={() => setRunning((r) => !r)}
+            onClick={() => {
+              const live = useTimerStore.getState().getLiveRemainingMs(widgetId);
+              const nextMs = live <= 0 ? preset * 60 * 1000 : live;
+              patchTimer(widgetId, { running: !running, remainingMs: nextMs });
+              setSecondsLeft(Math.ceil(nextMs / 1000));
+            }}
           >
             {running ? (
               <Pause className="h-3.5 w-3.5" />
@@ -139,7 +172,10 @@ function ClockFocusWidget({
             size="sm"
             variant="ghost"
             onClick={() => {
-              setRunning(false);
+              patchTimer(widgetId, {
+                running: false,
+                remainingMs: preset * 60 * 1000,
+              });
               setSecondsLeft(preset * 60);
             }}
             aria-label="Reset timer"
@@ -519,6 +555,31 @@ export function WidgetRenderer({
   const openModule = useModulesStore((s) => s.openModule);
 
   const [pinnedShortcuts, setPinnedShortcuts] = useState<LauncherItem[]>([]);
+  const [liveMetrics, setLiveMetrics] = useState<{
+    memoryLoadPercent: number;
+    memoryUsedMb: number;
+    memoryTotalMb: number;
+    cpuPercent: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (instance.widgetType !== "system_monitor") return;
+    let active = true;
+    const poll = () => {
+      void api
+        .getLiveSystemMetrics()
+        .then((m) => {
+          if (active) setLiveMetrics(m);
+        })
+        .catch(() => {});
+    };
+    poll();
+    const id = window.setInterval(poll, 2500);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [instance.widgetType]);
 
   useEffect(() => {
     if (instance.widgetType !== "quick_launch") return;
@@ -552,7 +613,11 @@ export function WidgetRenderer({
   switch (instance.widgetType) {
     case "clock_focus":
       return (
-        <ClockFocusWidget clock24h={settings.clock24h} focused={focused} />
+        <ClockFocusWidget
+          widgetId={instance.id}
+          clock24h={settings.clock24h}
+          focused={focused}
+        />
       );
     case "hourglass_focus":
       return (
@@ -729,6 +794,42 @@ export function WidgetRenderer({
     case "system_monitor":
       return (
         <div className="space-y-2 text-xs">
+          {liveMetrics && liveMetrics.memoryTotalMb > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="fd-glass-well space-y-1.5 rounded-lg p-2.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-zinc-400">CPU</span>
+                  <span className="font-mono font-semibold text-[var(--fd-accent)]">
+                    {liveMetrics.cpuPercent}%
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+                  <div
+                    className="h-full rounded-full bg-[var(--fd-accent)] transition-all duration-500"
+                    style={{ width: `${liveMetrics.cpuPercent}%` }}
+                  />
+                </div>
+              </div>
+              <div className="fd-glass-well space-y-1.5 rounded-lg p-2.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-zinc-400">RAM</span>
+                  <span className="font-mono font-semibold text-emerald-400">
+                    {liveMetrics.memoryLoadPercent}%
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+                  <div
+                    className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+                    style={{ width: `${liveMetrics.memoryLoadPercent}%` }}
+                  />
+                </div>
+                <div className="font-mono text-[10px] text-zinc-500">
+                  {(liveMetrics.memoryUsedMb / 1024).toFixed(1)} /{" "}
+                  {(liveMetrics.memoryTotalMb / 1024).toFixed(1)} GB
+                </div>
+              </div>
+            </div>
+          )}
           <div className="fd-glass-well flex items-center justify-between rounded-lg px-3 py-2">
             <span className="flex items-center gap-2 text-zinc-400">
               <Database className="h-3.5 w-3.5 text-zinc-500" />
@@ -751,6 +852,26 @@ export function WidgetRenderer({
             </span>
           </div>
         </div>
+      );
+    case "ambient_mixer":
+      return (
+        <AmbientMixerWidget
+          instance={instance}
+          onUpdateConfig={onUpdateConfig}
+        />
+      );
+    case "quick_calc":
+      return <QuickCalcWidget />;
+    case "world_clock":
+      return (
+        <WorldClockWidget instance={instance} clock24h={settings.clock24h} />
+      );
+    case "daily_intention":
+      return (
+        <DailyIntentionWidget
+          instance={instance}
+          onUpdateConfig={onUpdateConfig}
+        />
       );
     default:
       return (

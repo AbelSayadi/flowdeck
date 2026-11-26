@@ -670,6 +670,11 @@ export const api = {
     await invoke("delete_widget_instance", { id });
   },
 
+  async resetWorkspaceWidgets(workspaceId: string): Promise<WidgetInstance[]> {
+    const res = await invoke("reset_workspace_widgets", { workspaceId });
+    return z.array(WidgetInstanceSchema).parse(res);
+  },
+
   async listCustomWidgets(): Promise<CustomWidget[]> {
     const res = await invoke("list_custom_widgets");
     return z.array(CustomWidgetSchema).parse(res);
@@ -734,8 +739,19 @@ export const api = {
     return WidgetInstanceSchema.parse(res);
   },
 
-  async openFloatingWidget(widgetId: string, title: string): Promise<void> {
-    await invoke("open_floating_widget", { widgetId, title });
+  async openFloatingWidget(
+    widgetId: string,
+    title: string,
+    bounds?: { x?: number; y?: number; width?: number; height?: number }
+  ): Promise<void> {
+    await invoke("open_floating_widget", {
+      widgetId,
+      title,
+      x: bounds?.x ?? null,
+      y: bounds?.y ?? null,
+      width: bounds?.width ?? null,
+      height: bounds?.height ?? null,
+    });
   },
 
   async setFloatingAlwaysOnTop(
@@ -743,5 +759,52 @@ export const api = {
     alwaysOnTop: boolean
   ): Promise<void> {
     await invoke("set_floating_always_on_top", { label, alwaysOnTop });
+  },
+
+  async getLaunchOnStartup(): Promise<boolean> {
+    const res = await invoke("get_launch_on_startup");
+    return z.boolean().parse(res);
+  },
+
+  async setLaunchOnStartup(enabled: boolean): Promise<boolean> {
+    const res = await invoke("set_launch_on_startup", { enabled });
+    return z.boolean().parse(res);
+  },
+
+  async listListeningPorts(): Promise<
+    { port: number; address: string; pid: number; processName: string }[]
+  > {
+    const res = await invoke("list_listening_ports");
+    return z
+      .array(
+        z.object({
+          port: z.number(),
+          address: z.string(),
+          pid: z.number(),
+          processName: z.string(),
+        })
+      )
+      .parse(res);
+  },
+
+  async killProcessByPid(pid: number): Promise<void> {
+    await invoke("kill_process_by_pid", { pid });
+  },
+
+  async getLiveSystemMetrics(): Promise<{
+    memoryLoadPercent: number;
+    memoryUsedMb: number;
+    memoryTotalMb: number;
+    cpuPercent: number;
+  }> {
+    const res = await invoke("get_live_system_metrics");
+    return z
+      .object({
+        memoryLoadPercent: z.number(),
+        memoryUsedMb: z.number(),
+        memoryTotalMb: z.number(),
+        cpuPercent: z.number(),
+      })
+      .parse(res);
   },
 };

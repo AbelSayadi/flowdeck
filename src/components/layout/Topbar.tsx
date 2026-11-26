@@ -1,4 +1,12 @@
-import { FolderKanban, Minimize2, Search } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  FolderKanban,
+  Minus,
+  Minimize2,
+  Search,
+  Square,
+  X,
+} from "lucide-react";
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 
@@ -17,8 +25,28 @@ export function Topbar() {
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
 
+  const handleDragStart = (e: React.MouseEvent<HTMLElement>) => {
+    if (
+      e.button === 0 &&
+      !(e.target as HTMLElement).closest("button, select, input, a")
+    ) {
+      void getCurrentWindow().startDragging();
+    }
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLElement>) => {
+    if (!(e.target as HTMLElement).closest("button, select, input, a")) {
+      void getCurrentWindow().toggleMaximize();
+    }
+  };
+
   return (
-    <header className="fd-glass-topbar flex h-12 shrink-0 items-center justify-between gap-4 border-b border-white/[0.08] px-4">
+    <header
+      data-tauri-drag-region
+      onMouseDown={handleDragStart}
+      onDoubleClick={handleDoubleClick}
+      className="fd-glass-topbar flex h-12 shrink-0 items-center justify-between gap-4 border-b border-white/[0.08] px-4 select-none"
+    >
       <div className="flex items-center gap-2">
         <FolderKanban className="h-3.5 w-3.5 text-zinc-400" />
         <span className="text-xs text-zinc-400">Workspace</span>
@@ -47,7 +75,7 @@ export function Topbar() {
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
-          className="flex h-8 w-64 items-center justify-between rounded-xl border border-white/[0.09] bg-white/[0.05] px-3 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/[0.16] hover:bg-white/[0.09] hover:text-zinc-100 cursor-pointer"
+          className="flex h-8 w-56 items-center justify-between rounded-xl border border-white/[0.09] bg-white/[0.05] px-3 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/[0.16] hover:bg-white/[0.09] hover:text-zinc-100 cursor-pointer"
         >
           <span className="flex items-center gap-2">
             <Search className="h-3.5 w-3.5 text-zinc-500" />
@@ -68,6 +96,37 @@ export function Topbar() {
           <Minimize2 className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Tray</span>
         </button>
+
+        {/* Custom frameless window controls */}
+        <div className="ml-1 flex items-center gap-0.5 border-l border-white/[0.08] pl-2">
+          <button
+            type="button"
+            onClick={() => void getCurrentWindow().minimize()}
+            title="Minimize"
+            aria-label="Minimize window"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100 cursor-pointer"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void getCurrentWindow().toggleMaximize()}
+            title="Maximize / Restore"
+            aria-label="Maximize or restore window"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-zinc-100 cursor-pointer"
+          >
+            <Square className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void getCurrentWindow().close()}
+            title="Close (Minimizes to Tray if enabled)"
+            aria-label="Close window"
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
     </header>
   );

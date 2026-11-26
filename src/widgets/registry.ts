@@ -1,13 +1,17 @@
 import {
+  Calculator,
   CalendarClock,
   CheckSquare,
   Clock,
   Cpu,
   Flame,
+  Globe,
+  Headphones,
   History,
   Hourglass,
   Lightbulb,
   Rocket,
+  Sparkles,
   StickyNote,
   type LucideIcon,
 } from "lucide-react";
@@ -136,13 +140,57 @@ export const BUILTIN_WIDGETS: BuiltInWidgetMeta[] = [
   },
   {
     type: "system_monitor",
-    name: "System & Storage",
+    name: "Live System Monitor",
     description:
-      "Live local SQLite database size, OS target, and FlowDeck runtime health.",
+      "Real-time Windows CPU & RAM usage bars, local SQLite size, and FlowDeck runtime health.",
     category: "System",
     icon: Cpu,
     defaultSpan: 1,
-    defaultAccent: "default",
+    defaultAccent: "sky",
+    defaultConfig: {},
+  },
+  {
+    type: "ambient_mixer",
+    name: "Ambient Focus Mixer",
+    description:
+      "Offline synthesized rain, brown noise, lo-fi hum, and fireplace crackle sliders for deep focus.",
+    category: "Focus",
+    icon: Headphones,
+    defaultSpan: 1,
+    defaultAccent: "violet",
+    defaultConfig: { levels: { rain: 0.35, brown: 0.2, drone: 0, crackle: 0 } },
+  },
+  {
+    type: "quick_calc",
+    name: "Quick Calc & Converters",
+    description:
+      "Instant math expressions, px-to-rem, and HEX-to-RGB color conversion with 1-click copy.",
+    category: "Productivity",
+    icon: Calculator,
+    defaultSpan: 1,
+    defaultAccent: "emerald",
+    defaultConfig: {},
+  },
+  {
+    type: "world_clock",
+    name: "World Clock Strip",
+    description:
+      "Live glanceable clocks across UTC, New York, London, and Tokyo timezones.",
+    category: "Productivity",
+    icon: Globe,
+    defaultSpan: 1,
+    defaultAccent: "sky",
+    defaultConfig: {},
+  },
+  {
+    type: "daily_intention",
+    name: "Daily #1 Intention",
+    description:
+      "Set your single most important goal for today and jot an evening reflection.",
+    category: "Focus",
+    icon: Sparkles,
+    defaultSpan: 1,
+    defaultAccent: "amber",
     defaultConfig: {},
   },
 ];

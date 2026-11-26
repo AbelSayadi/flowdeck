@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import {
   ArrowDown,
   ArrowUp,
@@ -58,6 +59,23 @@ export function DashboardPage() {
   useEffect(() => {
     void loadForWorkspace(activeWorkspaceId);
   }, [activeWorkspaceId, loadForWorkspace]);
+
+  // Live-sync widget config updates coming from floating desktop windows
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void listen<WidgetInstance>("flowdeck:widget-updated", (event) => {
+      const updated = event.payload;
+      if (!updated) return;
+      useWidgetsStore.setState((s) => ({
+        instances: s.instances.map((w) => (w.id === updated.id ? updated : w)),
+      }));
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
   const focusedWidget =
@@ -142,7 +160,16 @@ export function DashboardPage() {
 
   const handleDetachWidget = async (inst: WidgetInstance) => {
     try {
-      await api.openFloatingWidget(inst.id, inst.title);
+      let bounds:
+        | { x?: number; y?: number; width?: number; height?: number }
+        | undefined;
+      try {
+        const raw = window.localStorage.getItem(`flowdeck:float-bounds:${inst.id}`);
+        if (raw) bounds = JSON.parse(raw);
+      } catch {
+        // Ignore malformed bounds
+      }
+      await api.openFloatingWidget(inst.id, inst.title, bounds);
       pushToast(`Floated "${inst.title}" on top of your desktop`, "success");
     } catch (err) {
       pushToast(err instanceof Error ? err.message : String(err), "error");

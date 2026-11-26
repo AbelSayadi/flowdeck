@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Pin, PinOff, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,6 +14,11 @@ export function FloatingWidgetView({ widgetId }: { widgetId: string }) {
   const loadCustomWidgets = useWidgetsStore((s) => s.loadCustomWidgets);
   const [instance, setInstance] = useState<WidgetInstance | null>(null);
   const [pinnedTop, setPinnedTop] = useState(true);
+  const [opacity, setOpacity] = useState(() => {
+    const saved = window.localStorage.getItem(`flowdeck:float-opacity:${widgetId}`);
+    const parsed = saved ? Number(saved) : 1;
+    return Number.isFinite(parsed) && parsed >= 0.45 && parsed <= 1 ? parsed : 1;
+  });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +34,42 @@ export function FloatingWidgetView({ widgetId }: { widgetId: string }) {
     ]);
   }, [widgetId, bootstrap, loadCustomWidgets]);
 
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void listen<WidgetInstance>("flowdeck:widget-updated", (event) => {
+      if (event.payload?.id === widgetId) {
+        setInstance(event.payload);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, [widgetId]);
+
+  const persistBounds = async () => {
+    try {
+      const win = getCurrentWindow();
+      const [pos, size] = await Promise.all([
+        win.outerPosition(),
+        win.innerSize(),
+      ]);
+      const scale = window.devicePixelRatio || 1;
+      window.localStorage.setItem(
+        `flowdeck:float-bounds:${widgetId}`,
+        JSON.stringify({
+          x: Math.round(pos.x / scale),
+          y: Math.round(pos.y / scale),
+          width: Math.round(size.width / scale),
+          height: Math.round(size.height / scale),
+        })
+      );
+    } catch {
+      // Ignore if bounds unavailable
+    }
+  };
+
   const handleToggleTop = async () => {
     const next = !pinnedTop;
     setPinnedTop(next);
@@ -36,6 +78,7 @@ export function FloatingWidgetView({ widgetId }: { widgetId: string }) {
   };
 
   const handleClose = async () => {
+    await persistBounds();
     await getCurrentWindow().close();
   };
 
@@ -52,15 +95,18 @@ export function FloatingWidgetView({ widgetId }: { widgetId: string }) {
   };
 
   return (
-    <div className="fd-glass-shell flex h-screen w-screen flex-col overflow-hidden rounded-2xl border border-white/[0.12] text-zinc-100">
+    <div
+      className="fd-glass-shell flex h-screen w-screen flex-col overflow-hidden rounded-2xl border border-white/[0.12] text-zinc-100 transition-opacity"
+      style={{ opacity }}
+    >
       <div
         data-tauri-drag-region
         onMouseDown={(e) => {
-          if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
+          if (e.button === 0 && !(e.target as HTMLElement).closest("button, input")) {
             void getCurrentWindow().startDragging();
           }
         }}
-        className="fd-glass-topbar flex h-10 shrink-0 cursor-move items-center justify-between border-b border-white/[0.08] px-3 select-none"
+        className="fd-glass-topbar flex h-10 shrink-0 cursor-move items-center justify-between gap-2 border-b border-white/[0.08] px-3 select-none"
       >
         <div
           data-tauri-drag-region
@@ -73,7 +119,22 @@ export function FloatingWidgetView({ widgetId }: { widgetId: string }) {
           />
           <span className="truncate">{instance?.title ?? "Widget"}</span>
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1">
+          <input
+            type="range"
+            min={0.45}
+            max={1}
+            step={0.05}
+            value={opacity}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setOpacity(v);
+              window.localStorage.setItem(`flowdeck:float-opacity:${widgetId}`, String(v));
+            }}
+            title={`Opacity ${Math.round(opacity * 100)}%`}
+            aria-label="Floating widget opacity"
+            className="h-1 w-14 accent-[var(--fd-accent)] cursor-pointer"
+          />
           <Button
             size="icon"
             variant="ghost"

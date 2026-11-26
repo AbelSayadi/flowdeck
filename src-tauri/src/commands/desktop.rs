@@ -245,6 +245,10 @@ pub async fn open_floating_widget(
     app: AppHandle,
     widget_id: String,
     title: String,
+    x: Option<f64>,
+    y: Option<f64>,
+    width: Option<f64>,
+    height: Option<f64>,
 ) -> Result<(), String> {
     let safe_suffix: String = widget_id
         .chars()
@@ -260,17 +264,24 @@ pub async fn open_floating_widget(
     }
 
     let url = WebviewUrl::App(format!("index.html?widget={widget_id}").into());
-    let win = WebviewWindowBuilder::new(&app, &label, url)
+    let mut builder = WebviewWindowBuilder::new(&app, &label, url)
         .title(format!("FlowDeck — {title}"))
-        .inner_size(380.0, 380.0)
+        .inner_size(width.unwrap_or(380.0).clamp(280.0, 900.0), height.unwrap_or(380.0).clamp(220.0, 900.0))
         .min_inner_size(280.0, 220.0)
-        .center()
         .always_on_top(true)
         .transparent(true)
         .decorations(false)
         .shadow(true)
         .resizable(true)
-        .disable_drag_drop_handler()
+        .disable_drag_drop_handler();
+
+    if let (Some(px), Some(py)) = (x, y) {
+        builder = builder.position(px, py);
+    } else {
+        builder = builder.center();
+    }
+
+    let win = builder
         .build()
         .map_err(|e| format!("Failed opening floating widget window: {e}"))?;
 
@@ -293,4 +304,279 @@ pub fn set_floating_always_on_top(
             .map_err(|e| format!("Failed updating always-on-top: {e}"))?;
     }
     Ok(())
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListeningPort {
+    pub port: u16,
+    pub address: String,
+    pub pid: u32,
+    pub process_name: String,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveSystemMetrics {
+    pub memory_load_percent: u32,
+    pub memory_used_mb: u64,
+    pub memory_total_mb: u64,
+    pub cpu_percent: u32,
+}
+
+#[tauri::command]
+pub fn get_launch_on_startup() -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "FlowDeck",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("Failed querying startup registry: {e}"))?;
+        Ok(out.status.success())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+pub fn set_launch_on_startup(enabled: bool) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        if enabled {
+            let exe = std::env::current_exe()
+                .map_err(|e| format!("Could not resolve executable path: {e}"))?;
+            let val = format!("\"{}\"", exe.display());
+            let out = std::process::Command::new("reg")
+                .args(["add", key, "/v", "FlowDeck", "/t", "REG_SZ", "/d", &val, "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| format!("Failed updating startup registry: {e}"))?;
+            if !out.status.success() {
+                return Err("Could not enable launch on startup.".to_string());
+            }
+            Ok(true)
+        } else {
+            let _ = std::process::Command::new("reg")
+                .args(["delete", key, "/v", "FlowDeck", "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+            Ok(false)
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = enabled;
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+pub fn list_listening_ports() -> Result<Vec<ListeningPort>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::collections::{HashMap, HashSet};
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+        let mut pid_names: HashMap<u32, String> = HashMap::new();
+        if let Ok(tl) = std::process::Command::new("tasklist")
+            .args(["/FO", "CSV", "/NH"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        {
+            let text = String::from_utf8_lossy(&tl.stdout);
+            for line in text.lines() {
+                let parts: Vec<&str> = line.split("\",\"").collect();
+                if parts.len() >= 2 {
+                    let name = parts[0].trim_matches('"').to_string();
+                    if let Ok(pid) = parts[1].trim_matches('"').parse::<u32>() {
+                        pid_names.insert(pid, name);
+                    }
+                }
+            }
+        }
+
+        let out = std::process::Command::new("netstat")
+            .args(["-ano", "-p", "tcp"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("Failed running netstat: {e}"))?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let mut seen: HashSet<(u16, u32)> = HashSet::new();
+        let mut items = Vec::new();
+
+        for line in text.lines() {
+            let cols: Vec<&str> = line.split_whitespace().collect();
+            if cols.len() >= 5 && cols[0].eq_ignore_ascii_case("TCP") && cols[3].eq_ignore_ascii_case("LISTENING") {
+                let addr = cols[1];
+                let Some(colon_idx) = addr.rfind(':') else { continue };
+                let Ok(port) = addr[colon_idx + 1..].parse::<u16>() else { continue };
+                let Ok(pid) = cols[4].parse::<u32>() else { continue };
+                if pid == 0 || !seen.insert((port, pid)) {
+                    continue;
+                }
+                items.push(ListeningPort {
+                    port,
+                    address: addr[..colon_idx].to_string(),
+                    pid,
+                    process_name: pid_names
+                        .get(&pid)
+                        .cloned()
+                        .unwrap_or_else(|| "Unknown".to_string()),
+                });
+            }
+        }
+        items.sort_by_key(|p| p.port);
+        Ok(items)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(Vec::new())
+    }
+}
+
+#[tauri::command]
+pub fn kill_process_by_pid(pid: u32) -> Result<(), String> {
+    if pid <= 4 {
+        return Err("Refusing to terminate system process.".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/F"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("Failed invoking taskkill: {e}"))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            return Err(if err.is_empty() {
+                format!("Could not terminate PID {pid}.")
+            } else {
+                err
+            });
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = pid;
+        Err("Only supported on Windows.".to_string())
+    }
+}
+
+#[cfg(target_os = "windows")]
+#[repr(C)]
+struct MemoryStatusEx {
+    dw_length: u32,
+    dw_memory_load: u32,
+    ull_total_phys: u64,
+    ull_avail_phys: u64,
+    ull_total_page_file: u64,
+    ull_avail_page_file: u64,
+    ull_total_virtual: u64,
+    ull_avail_virtual: u64,
+    ull_avail_extended_virtual: u64,
+}
+
+#[cfg(target_os = "windows")]
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct FileTime {
+    dw_low_date_time: u32,
+    dw_high_date_time: u32,
+}
+
+#[cfg(target_os = "windows")]
+impl FileTime {
+    fn to_u64(self) -> u64 {
+        ((self.dw_high_date_time as u64) << 32) | (self.dw_low_date_time as u64)
+    }
+}
+
+#[cfg(target_os = "windows")]
+extern "system" {
+    fn GlobalMemoryStatusEx(lp_buffer: *mut MemoryStatusEx) -> i32;
+    fn GetSystemTimes(
+        lp_idle_time: *mut FileTime,
+        lp_kernel_time: *mut FileTime,
+        lp_user_time: *mut FileTime,
+    ) -> i32;
+}
+
+#[cfg(target_os = "windows")]
+static PREV_CPU_TIMES: std::sync::Mutex<(u64, u64)> = std::sync::Mutex::new((0, 0));
+
+#[tauri::command]
+pub fn get_live_system_metrics() -> Result<LiveSystemMetrics, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut mem = MemoryStatusEx {
+            dw_length: std::mem::size_of::<MemoryStatusEx>() as u32,
+            dw_memory_load: 0,
+            ull_total_phys: 0,
+            ull_avail_phys: 0,
+            ull_total_page_file: 0,
+            ull_avail_page_file: 0,
+            ull_total_virtual: 0,
+            ull_avail_virtual: 0,
+            ull_avail_extended_virtual: 0,
+        };
+        let ok = unsafe { GlobalMemoryStatusEx(&mut mem) };
+        if ok == 0 {
+            return Err("Failed reading Windows memory status".to_string());
+        }
+        let total_mb = mem.ull_total_phys / (1024 * 1024);
+        let avail_mb = mem.ull_avail_phys / (1024 * 1024);
+        let used_mb = total_mb.saturating_sub(avail_mb);
+
+        let mut idle = FileTime::default();
+        let mut kernel = FileTime::default();
+        let mut user = FileTime::default();
+        let mut cpu_percent = 0u32;
+        if unsafe { GetSystemTimes(&mut idle, &mut kernel, &mut user) } != 0 {
+            let idle_now = idle.to_u64();
+            let total_now = kernel.to_u64().saturating_add(user.to_u64());
+            if let Ok(mut prev) = PREV_CPU_TIMES.lock() {
+                let (prev_idle, prev_total) = *prev;
+                if prev_total > 0 && total_now > prev_total {
+                    let d_idle = idle_now.saturating_sub(prev_idle);
+                    let d_total = total_now.saturating_sub(prev_total);
+                    let busy = d_total.saturating_sub(d_idle);
+                    cpu_percent = ((busy.saturating_mul(100)) / d_total).min(100) as u32;
+                }
+                *prev = (idle_now, total_now);
+            }
+        }
+
+        Ok(LiveSystemMetrics {
+            memory_load_percent: mem.dw_memory_load,
+            memory_used_mb: used_mb,
+            memory_total_mb: total_mb,
+            cpu_percent,
+        })
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(LiveSystemMetrics {
+            memory_load_percent: 0,
+            memory_used_mb: 0,
+            memory_total_mb: 0,
+            cpu_percent: 0,
+        })
+    }
 }

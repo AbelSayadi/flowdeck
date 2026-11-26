@@ -4,7 +4,7 @@ mod models;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Manager, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::db::Database;
 
@@ -41,9 +41,11 @@ pub fn run() {
             }
 
             let show_i = MenuItem::with_id(app, "show", "Show FlowDeck", true, None::<&str>)?;
+            let clip_i = MenuItem::with_id(app, "clipboard", "Open Clipboard History", true, None::<&str>)?;
+            let notes_i = MenuItem::with_id(app, "notes", "Open Quick Notes", true, None::<&str>)?;
             let hide_i = MenuItem::with_id(app, "hide", "Hide to Tray", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "Quit FlowDeck", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
+            let menu = Menu::with_items(app, &[&show_i, &clip_i, &notes_i, &hide_i, &quit_i])?;
 
             let mut tray_builder = TrayIconBuilder::with_id("flowdeck-tray")
                 .tooltip("FlowDeck — Running in Background")
@@ -55,6 +57,22 @@ pub fn run() {
                             let _ = w.show();
                             let _ = w.unminimize();
                             let _ = w.set_focus();
+                        }
+                    }
+                    "clipboard" => {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.show();
+                            let _ = w.unminimize();
+                            let _ = w.set_focus();
+                            let _ = w.emit("flowdeck:tray-navigate", "builtin.clipboard-history");
+                        }
+                    }
+                    "notes" => {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.show();
+                            let _ = w.unminimize();
+                            let _ = w.set_focus();
+                            let _ = w.emit("flowdeck:tray-navigate", "builtin.quick-notes");
                         }
                     }
                     "hide" => {
@@ -96,6 +114,10 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                // Only intercept close for the main window; floating widgets should actually close
+                if window.label() != "main" {
+                    return;
+                }
                 let minimize_to_tray = window
                     .app_handle()
                     .try_state::<Database>()
@@ -202,6 +224,7 @@ pub fn run() {
             commands::widgets::update_widget_instance,
             commands::widgets::reorder_widget_instances,
             commands::widgets::delete_widget_instance,
+            commands::widgets::reset_workspace_widgets,
             commands::widgets::list_custom_widgets,
             commands::widgets::create_custom_widget,
             commands::widgets::update_custom_widget,
@@ -217,6 +240,11 @@ pub fn run() {
             commands::desktop::get_widget_instance,
             commands::desktop::open_floating_widget,
             commands::desktop::set_floating_always_on_top,
+            commands::desktop::get_launch_on_startup,
+            commands::desktop::set_launch_on_startup,
+            commands::desktop::list_listening_ports,
+            commands::desktop::kill_process_by_pid,
+            commands::desktop::get_live_system_metrics,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");

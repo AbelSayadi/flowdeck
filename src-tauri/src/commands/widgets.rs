@@ -1,6 +1,6 @@
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 
 use crate::db::{log_activity, now_iso, Database};
@@ -238,11 +238,50 @@ pub fn create_widget_instance(
 
 #[tauri::command]
 pub fn update_widget_instance(
+    app: AppHandle,
     db: State<'_, Database>,
     input: UpdateWidgetInstanceInput,
 ) -> Result<WidgetInstance, String> {
     let conn = db.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
-    update_widget_instance_inner(&conn, input)
+    let updated = update_widget_instance_inner(&conn, input)?;
+    let _ = app.emit("flowdeck:widget-updated", &updated);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn reset_workspace_widgets(
+    db: State<'_, Database>,
+    workspace_id: String,
+) -> Result<Vec<WidgetInstance>, String> {
+    let conn = db.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    conn.execute(
+        "DELETE FROM widget_instances WHERE workspace_id = ?1",
+        params![&workspace_id],
+    )
+    .map_err(|e| format!("Failed clearing board widgets: {e}"))?;
+
+    let defaults = [
+        ("hourglass_focus", "Hourglass Sand Timer", 1u8, "amber", json!({ "durationMinutes": 25, "autoLoop": true, "cycles": 0 })),
+        ("clock_focus", "Clock & Focus", 1u8, "sky", json!({ "presetMinutes": 25 })),
+        ("todo_list", "Today's Tasks", 1u8, "emerald", json!({ "items": [] })),
+        ("sticky_note", "Scratch Note", 1u8, "amber", json!({ "text": "Double-click any widget header to enter Focus Mode." })),
+        ("quick_launch", "Quick Launch", 1u8, "default", json!({})),
+        ("system_monitor", "Live System Monitor", 1u8, "sky", json!({})),
+    ];
+    for (wtype, title, span, accent, config) in defaults {
+        let _ = create_widget_instance_inner(
+            &conn,
+            CreateWidgetInstanceInput {
+                workspace_id: workspace_id.clone(),
+                widget_type: wtype.to_string(),
+                title: title.to_string(),
+                span,
+                accent: accent.to_string(),
+                config,
+            },
+        );
+    }
+    list_widget_instances_inner(&conn, &workspace_id)
 }
 
 #[tauri::command]

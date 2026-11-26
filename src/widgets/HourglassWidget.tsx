@@ -2,6 +2,7 @@ import { Pause, Play, Repeat, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { playTimerChime, useTimerStore } from "@/stores/useTimerStore";
 import type { WidgetInstance } from "@/types/core";
 
 interface HourglassWidgetProps {
@@ -41,31 +42,42 @@ export function HourglassWidget({
   const savedCycles =
     typeof instance.config.cycles === "number" ? instance.config.cycles : 0;
 
-  const [durationMinutes, setDurationMinutes] = useState(savedMinutes);
-  const [autoLoop, setAutoLoop] = useState(savedAutoLoop);
-  const [cycles, setCycles] = useState(savedCycles);
+  const ensureTimer = useTimerStore((s) => s.ensureTimer);
+  const patchTimer = useTimerStore((s) => s.patchTimer);
+  const soundEnabled = useTimerStore((s) => s.soundEnabled);
+  const timerState = useTimerStore((s) => s.timers[instance.id]);
+
+  useEffect(() => {
+    ensureTimer(instance.id, {
+      durationMinutes: savedMinutes,
+      autoLoop: savedAutoLoop,
+      cycles: savedCycles,
+    });
+  }, [instance.id, savedMinutes, savedAutoLoop, savedCycles, ensureTimer]);
+
+  const durationMinutes = timerState?.durationMinutes ?? savedMinutes;
+  const autoLoop = timerState?.autoLoop ?? savedAutoLoop;
+  const cycles = timerState?.cycles ?? savedCycles;
+  const running = timerState?.running ?? false;
+  const flipping = timerState?.flipping ?? false;
 
   const totalMs = Math.max(10_000, durationMinutes * 60 * 1000);
-  const [remainingMs, setRemainingMs] = useState(totalMs);
-  const [running, setRunning] = useState(false);
-  const [flipping, setFlipping] = useState(false);
+  const [remainingMs, setRemainingMs] = useState(() =>
+    useTimerStore.getState().timers[instance.id]
+      ? useTimerStore.getState().getLiveRemainingMs(instance.id)
+      : totalMs
+  );
   const [animPhase, setAnimPhase] = useState(0);
 
   const lastTickRef = useRef<number | null>(null);
   const flipTimeoutRef = useRef<number | null>(null);
-
-  // Sync preset changes when idle
-  useEffect(() => {
-    setDurationMinutes(savedMinutes);
-  }, [savedMinutes]);
+  const flipGuardRef = useRef(false);
 
   useEffect(() => {
-    setAutoLoop(savedAutoLoop);
-  }, [savedAutoLoop]);
-
-  useEffect(() => {
-    setCycles(savedCycles);
-  }, [savedCycles]);
+    if (!running) {
+      setRemainingMs(timerState?.remainingMs ?? totalMs);
+    }
+  }, [timerState?.remainingMs, running, totalMs]);
 
   useEffect(() => {
     return () => {
@@ -76,14 +88,18 @@ export function HourglassWidget({
   }, []);
 
   const triggerFlipAndRefill = (completedSession: boolean, restartAfter: boolean) => {
-    if (flipping) return;
-    setRunning(false);
-    setFlipping(true);
+    if (flipGuardRef.current || flipping) return;
+    flipGuardRef.current = true;
+    patchTimer(instance.id, { running: false, flipping: true, remainingMs: 0 });
+
+    if (completedSession && soundEnabled) {
+      playTimerChime();
+    }
 
     let nextCycles = cycles;
     if (completedSession) {
       nextCycles = cycles + 1;
-      setCycles(nextCycles);
+      patchTimer(instance.id, { cycles: nextCycles });
       onUpdateConfig({
         ...instance.config,
         durationMinutes,
@@ -93,12 +109,16 @@ export function HourglassWidget({
     }
 
     flipTimeoutRef.current = window.setTimeout(() => {
-      // At the end of the 180° flip, snap back to 0° with sand refilled in top bulb
-      setFlipping(false);
-      setRemainingMs(Math.max(10_000, durationMinutes * 60 * 1000));
+      const refilled = Math.max(10_000, durationMinutes * 60 * 1000);
+      flipGuardRef.current = false;
+      setRemainingMs(refilled);
+      patchTimer(instance.id, {
+        flipping: false,
+        remainingMs: refilled,
+        running: restartAfter,
+      });
       if (restartAfter) {
         lastTickRef.current = null;
-        setRunning(true);
       }
     }, 950);
   };
@@ -119,23 +139,19 @@ export function HourglassWidget({
       lastTickRef.current = now;
 
       setAnimPhase((p) => (p + dt * 0.0022) % 1);
-      setRemainingMs((prev) => {
-        const next = Math.max(0, prev - dt);
-        if (next === 0) {
-          // Schedule flip outside the state updater
-          window.setTimeout(() => {
-            triggerFlipAndRefill(true, autoLoop);
-          }, 120);
-        }
-        return next;
-      });
+      const live = useTimerStore.getState().getLiveRemainingMs(instance.id);
+      setRemainingMs(live);
+      if (live <= 0 && !flipGuardRef.current) {
+        triggerFlipAndRefill(true, autoLoop);
+        return;
+      }
 
       rafId = window.requestAnimationFrame(step);
     };
 
     rafId = window.requestAnimationFrame(step);
     return () => window.cancelAnimationFrame(rafId);
-  }, [running, flipping, autoLoop, durationMinutes, cycles]);
+  }, [running, flipping, autoLoop, durationMinutes, cycles, instance.id]);
 
   const progress = Math.min(1, Math.max(0, 1 - remainingMs / totalMs));
   const topFraction = Math.max(0, 1 - progress);
@@ -163,10 +179,15 @@ export function HourglassWidget({
   const secs = String(totalSecs % 60).padStart(2, "0");
 
   const selectPreset = (m: number) => {
-    setRunning(false);
-    setFlipping(false);
-    setDurationMinutes(m);
-    setRemainingMs(m * 60 * 1000);
+    flipGuardRef.current = false;
+    const nextMs = m * 60 * 1000;
+    setRemainingMs(nextMs);
+    patchTimer(instance.id, {
+      running: false,
+      flipping: false,
+      durationMinutes: m,
+      remainingMs: nextMs,
+    });
     onUpdateConfig({
       ...instance.config,
       durationMinutes: m,
@@ -177,7 +198,7 @@ export function HourglassWidget({
 
   const toggleAutoLoop = () => {
     const next = !autoLoop;
-    setAutoLoop(next);
+    patchTimer(instance.id, { autoLoop: next });
     onUpdateConfig({
       ...instance.config,
       durationMinutes,
@@ -477,7 +498,12 @@ export function HourglassWidget({
               if (remainingMs <= 0) {
                 triggerFlipAndRefill(false, true);
               } else {
-                setRunning((r) => !r);
+                const live = useTimerStore.getState().getLiveRemainingMs(instance.id);
+                setRemainingMs(live);
+                patchTimer(instance.id, {
+                  remainingMs: live,
+                  running: !running,
+                });
               }
             }}
           >

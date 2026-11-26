@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { Layers } from "lucide-react";
 import { lazy, Suspense, useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -64,6 +65,7 @@ function MainApp() {
   const loadWorkflows = useWorkflowsStore((s) => s.loadWorkflows);
   const loadTriggers = useWorkflowsStore((s) => s.loadTriggers);
   const activeModuleId = useModulesStore((s) => s.activeModuleId);
+  const openModule = useModulesStore((s) => s.openModule);
 
   useTriggerScheduler();
 
@@ -75,6 +77,20 @@ function MainApp() {
       loadTriggers(),
     ]);
   }, [bootstrap, loadModules, loadWorkflows, loadTriggers]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void listen<string>("flowdeck:tray-navigate", (event) => {
+      if (event.payload) {
+        void openModule(event.payload);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      unlisten?.();
+    };
+  }, [openModule]);
 
   if (!initialized) {
     return (
