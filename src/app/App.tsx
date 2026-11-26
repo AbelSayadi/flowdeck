@@ -75,7 +75,11 @@ export function App() {
     return (
       <div className="fd-glass-shell flex h-screen w-screen items-center justify-center text-zinc-300">
         <div className="flex items-center gap-2.5 text-sm">
-          <Layers className="h-5 w-5 animate-pulse text-sky-400" />
+          <img
+            src="/flowdeck-icon.png"
+            alt="FlowDeck"
+            className="h-6 w-6 animate-pulse object-contain"
+          />
           <span>Loading FlowDeck...</span>
         </div>
       </div>

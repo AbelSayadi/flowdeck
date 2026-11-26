@@ -1,4 +1,4 @@
-import { Layers, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { NAV_ITEMS } from "@/components/layout/navigation";
 import { cn } from "@/lib/cn";
 import { getModuleIcon } from "@/modules/icons";
@@ -42,8 +42,12 @@ export function Sidebar() {
           className="flex items-center gap-2.5 overflow-hidden text-left cursor-pointer"
           title="FlowDeck"
         >
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-[var(--fd-accent)]">
-            <Layers className="h-4 w-4" />
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-black/25 p-1">
+            <img
+              src="/flowdeck-icon.png"
+              alt="FlowDeck"
+              className="h-full w-full object-contain"
+            />
           </div>
           {!collapsed && (
             <span className="truncate text-sm font-semibold tracking-tight text-zinc-100">
