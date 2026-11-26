@@ -614,4 +614,13 @@ export const api = {
     const res = await invoke("probe_mcp_server", { id });
     return McpServerSchema.parse(res);
   },
+
+  async backupDatabase(destinationPath: string): Promise<string> {
+    const res = await invoke("backup_database", { destinationPath });
+    return z.string().parse(res);
+  },
+
+  async restoreDatabase(backupPath: string): Promise<void> {
+    await invoke("restore_database", { backupPath });
+  },
 };

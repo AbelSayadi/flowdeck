@@ -1,13 +1,15 @@
 import {
   Bot,
+  DatabaseBackup,
   Download,
   Palette,
   RotateCcw,
   Shield,
   Sliders,
   HardDrive,
+  Upload,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AIProvidersTab } from "@/components/settings/AIProvidersTab";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -19,11 +21,15 @@ import {
   CardTitle,
 } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/Dialog";
+import { Input } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Switch } from "@/components/ui/Switch";
 import { cn, formatBytes } from "@/lib/cn";
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
+import { useModulesStore } from "@/stores/useModulesStore";
+import { useToastStore } from "@/stores/useToastStore";
+import { useWorkflowsStore } from "@/stores/useWorkflowsStore";
 import type { AccentColor } from "@/types/core";
 
 const ACCENTS: { id: AccentColor; label: string; swatch: string }[] = [
@@ -44,10 +50,25 @@ export function SettingsPage() {
   const saveLayout = useAppStore((s) => s.saveLayout);
   const resetLayout = useAppStore((s) => s.resetLayout);
   const refreshActivity = useAppStore((s) => s.refreshActivity);
+  const bootstrap = useAppStore((s) => s.bootstrap);
+  const loadModules = useModulesStore((s) => s.loadModules);
+  const loadWorkflows = useWorkflowsStore((s) => s.loadWorkflows);
+  const loadTriggers = useWorkflowsStore((s) => s.loadTriggers);
+  const pushToast = useToastStore((s) => s.push);
 
   const [tab, setTab] = useState<SettingsTab>("appearance");
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [backupPath, setBackupPath] = useState("");
+  const [restorePath, setRestorePath] = useState("");
+
+  useEffect(() => {
+    void api.getUserHomeDir().then((home) => {
+      const today = new Date().toISOString().slice(0, 10);
+      setBackupPath(`${home}\\FlowDeckBackups\\flowdeck-${today}.db`);
+    });
+  }, []);
 
   const handleExport = async () => {
     try {
@@ -103,21 +124,6 @@ export function SettingsPage() {
               </button>
             );
           })}
-
-          <div className="pt-3">
-            <div className="px-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-600">
-              Later Phases
-            </div>
-            {["Backup & Release (P8)"].map((label) => (
-                <div
-                  key={label}
-                  className="px-3 py-1.5 text-xs text-zinc-600"
-                >
-                  {label}
-                </div>
-              )
-            )}
-          </div>
         </nav>
 
         <div className="space-y-4">
@@ -356,15 +362,70 @@ export function SettingsPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
-                    variant="primary"
+                    variant="secondary"
                     onClick={() => void handleExport()}
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Export Local Data (JSON)
+                    Export JSON Snapshot
                   </Button>
                   {exportStatus && (
                     <span className="text-xs text-zinc-400">{exportStatus}</span>
                   )}
+                </div>
+
+                <div className="space-y-2 border-t border-white/[0.08] pt-4">
+                  <div className="text-xs font-medium text-zinc-200">
+                    SQLite Database Backup
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={backupPath}
+                      onChange={(e) => setBackupPath(e.target.value)}
+                      className="h-8 font-mono text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={async () => {
+                        try {
+                          const saved = await api.backupDatabase(backupPath);
+                          pushToast(`Backup saved to ${saved}`, "success");
+                          await refreshActivity();
+                        } catch (err) {
+                          pushToast(
+                            err instanceof Error ? err.message : String(err),
+                            "error"
+                          );
+                        }
+                      }}
+                    >
+                      <DatabaseBackup className="h-3.5 w-3.5" />
+                      Backup .db
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-white/[0.08] pt-4">
+                  <div className="text-xs font-medium text-zinc-200">
+                    Restore from SQLite Backup
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={restorePath}
+                      onChange={(e) => setRestorePath(e.target.value)}
+                      placeholder="C:\Users\...\flowdeck-backup.db"
+                      className="h-8 font-mono text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={!restorePath.trim()}
+                      onClick={() => setConfirmRestore(true)}
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      Restore
+                    </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -379,6 +440,31 @@ export function SettingsPage() {
         title="Reset preferences to defaults?"
         description="Your workspaces, ideas, and activity history will not be deleted."
         confirmLabel="Reset"
+      />
+
+      <ConfirmDialog
+        open={confirmRestore}
+        onClose={() => setConfirmRestore(false)}
+        onConfirm={async () => {
+          try {
+            await api.restoreDatabase(restorePath);
+            await Promise.all([
+              bootstrap(),
+              loadModules(),
+              loadWorkflows(),
+              loadTriggers(),
+            ]);
+            pushToast("SQLite database restored and reloaded.", "success");
+          } catch (err) {
+            pushToast(
+              err instanceof Error ? err.message : String(err),
+              "error"
+            );
+          }
+        }}
+        title="Restore database from backup?"
+        description="This replaces your current flowdeck.db with the selected backup file and reloads FlowDeck's state."
+        confirmLabel="Restore Database"
       />
     </div>
   );

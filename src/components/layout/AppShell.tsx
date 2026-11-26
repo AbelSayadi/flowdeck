@@ -3,6 +3,8 @@ import { useEffect, type ReactNode } from "react";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { Toaster } from "@/components/ui/Toaster";
 import { cn } from "@/lib/cn";
 import { useAppStore } from "@/stores/useAppStore";
 
@@ -59,10 +61,13 @@ export function AppShell({ children }: AppShellProps) {
             compactMode ? "p-4" : "p-6"
           )}
         >
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-6xl">
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </div>
         </main>
       </div>
       <CommandPalette />
+      <Toaster />
     </div>
   );
 }

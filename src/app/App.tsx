@@ -1,22 +1,52 @@
 import { Layers } from "lucide-react";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { registerBuiltInModules } from "@/modules";
-import { AIAssistantPage } from "@/pages/AIAssistantPage";
-import { ActivityPage } from "@/pages/ActivityPage";
 import { DashboardPage } from "@/pages/DashboardPage";
-import { IdeasVaultPage } from "@/pages/IdeasVaultPage";
-import { ModuleHostPage } from "@/pages/ModuleHostPage";
-import { ModuleManagerPage } from "@/pages/ModuleManagerPage";
-import { SettingsPage } from "@/pages/SettingsPage";
-import { WorkflowsPage } from "@/pages/WorkflowsPage";
-import { WorkspacesPage } from "@/pages/WorkspacesPage";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
 import { useWorkflowsStore } from "@/stores/useWorkflowsStore";
 import { useTriggerScheduler } from "@/workflows/useTriggerScheduler";
 
+const WorkspacesPage = lazy(() =>
+  import("@/pages/WorkspacesPage").then((m) => ({ default: m.WorkspacesPage }))
+);
+const ModuleManagerPage = lazy(() =>
+  import("@/pages/ModuleManagerPage").then((m) => ({
+    default: m.ModuleManagerPage,
+  }))
+);
+const ModuleHostPage = lazy(() =>
+  import("@/pages/ModuleHostPage").then((m) => ({ default: m.ModuleHostPage }))
+);
+const WorkflowsPage = lazy(() =>
+  import("@/pages/WorkflowsPage").then((m) => ({ default: m.WorkflowsPage }))
+);
+const AIAssistantPage = lazy(() =>
+  import("@/pages/AIAssistantPage").then((m) => ({
+    default: m.AIAssistantPage,
+  }))
+);
+const IdeasVaultPage = lazy(() =>
+  import("@/pages/IdeasVaultPage").then((m) => ({ default: m.IdeasVaultPage }))
+);
+const ActivityPage = lazy(() =>
+  import("@/pages/ActivityPage").then((m) => ({ default: m.ActivityPage }))
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+
 registerBuiltInModules();
+
+function PageFallback() {
+  return (
+    <div className="flex items-center gap-2 py-12 text-xs text-zinc-400">
+      <Layers className="h-4 w-4 animate-pulse text-[var(--fd-accent)]" />
+      Loading view...
+    </div>
+  );
+}
 
 export function App() {
   const initialized = useAppStore((s) => s.initialized);
@@ -40,7 +70,7 @@ export function App() {
 
   if (!initialized) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-zinc-950 text-zinc-300">
+      <div className="fd-glass-shell flex h-screen w-screen items-center justify-center text-zinc-300">
         <div className="flex items-center gap-2.5 text-sm">
           <Layers className="h-5 w-5 animate-pulse text-sky-400" />
           <span>Loading FlowDeck...</span>
@@ -61,18 +91,22 @@ export function App() {
         ) : (
           <ModuleManagerPage />
         );
+      case "workflows":
+        return <WorkflowsPage />;
+      case "ai-assistant":
+        return <AIAssistantPage />;
       case "ideas-vault":
         return <IdeasVaultPage />;
       case "activity":
         return <ActivityPage />;
       case "settings":
         return <SettingsPage />;
-      case "workflows":
-        return <WorkflowsPage />;
-      case "ai-assistant":
-        return <AIAssistantPage />;
     }
   };
 
-  return <AppShell>{renderPage()}</AppShell>;
+  return (
+    <AppShell>
+      <Suspense fallback={<PageFallback />}>{renderPage()}</Suspense>
+    </AppShell>
+  );
 }

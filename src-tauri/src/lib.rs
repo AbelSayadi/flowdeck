@@ -113,6 +113,8 @@ pub fn run() {
             commands::phase7::toggle_mcp_server,
             commands::phase7::delete_mcp_server,
             commands::phase7::probe_mcp_server,
+            commands::phase8::backup_database,
+            commands::phase8::restore_database,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -125,6 +127,7 @@ mod tests {
     use super::commands::phase5::*;
     use super::commands::phase6::*;
     use super::commands::phase7::*;
+    use super::commands::phase8::*;
     use super::commands::*;
     use super::db::Database;
     use super::models::*;
@@ -518,5 +521,58 @@ mod tests {
         .expect("create mcp");
         assert_eq!(list_mcp_servers_inner(&conn).unwrap().len(), 1);
         assert_eq!(mcp.name, "Local MCP");
+    }
+
+    #[test]
+    fn phase8_sqlite_backup_and_restore_validate_files() {
+        let tmp = std::env::temp_dir().join(format!("flowdeck-p8-{}", uuid::Uuid::new_v4()));
+        let db_path = tmp.join("flowdeck.db");
+        let backup_path = tmp.join("backup.db");
+        let bad_file = tmp.join("not-sqlite.db");
+
+        let db = Database::open(db_path.clone()).expect("open file db");
+        {
+            let conn = db.conn.lock().unwrap();
+            create_idea_inner(
+                &conn,
+                CreateIdeaInput {
+                    title: "Before Backup".to_string(),
+                    description: "".to_string(),
+                    category: "General".to_string(),
+                    status: "idea".to_string(),
+                },
+            )
+            .expect("seed idea");
+        }
+
+        backup_database_inner(&db, &backup_path.display().to_string()).expect("backup db");
+        assert!(backup_path.is_file());
+
+        std::fs::write(&bad_file, b"hello world not a db").unwrap();
+        assert!(restore_database_inner(&db, &bad_file.display().to_string()).is_err());
+
+        {
+            let conn = db.conn.lock().unwrap();
+            create_idea_inner(
+                &conn,
+                CreateIdeaInput {
+                    title: "After Backup".to_string(),
+                    description: "".to_string(),
+                    category: "General".to_string(),
+                    status: "idea".to_string(),
+                },
+            )
+            .expect("second idea");
+            assert_eq!(list_ideas_inner(&conn).unwrap().len(), 2);
+        }
+
+        restore_database_inner(&db, &backup_path.display().to_string()).expect("restore db");
+        {
+            let conn = db.conn.lock().unwrap();
+            assert_eq!(list_ideas_inner(&conn).unwrap().len(), 1);
+        }
+
+        drop(db);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
