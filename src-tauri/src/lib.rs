@@ -38,6 +38,11 @@ pub fn run() {
             commands::list_activity,
             commands::clear_activity,
             commands::export_local_data,
+            commands::list_module_states,
+            commands::save_module_state,
+            commands::get_module_settings,
+            commands::save_module_settings,
+            commands::get_system_snapshot,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -128,5 +133,39 @@ mod tests {
         delete_workspace_inner(&conn, "ws-development").expect("delete second workspace");
         let err = delete_workspace_inner(&conn, "ws-personal");
         assert!(err.is_err());
+    }
+
+    #[test]
+    fn module_state_and_settings_persist() {
+        let db = Database::open_in_memory().expect("open in-memory db");
+        let conn = db.conn.lock().unwrap();
+
+        let state = upsert_module_state_inner(&conn, "builtin.scratchpad", true, true)
+            .expect("save module state");
+        assert!(state.enabled);
+        assert!(state.pinned_sidebar);
+
+        let all = list_module_states_inner(&conn).expect("list module states");
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].id, "builtin.scratchpad");
+
+        let saved = save_module_settings_inner(
+            &conn,
+            "builtin.scratchpad",
+            serde_json::json!({ "fontStyle": "mono", "content": "Hello FlowDeck" }),
+        )
+        .expect("save module settings");
+        assert_eq!(saved["fontStyle"], "mono");
+
+        let loaded = get_module_settings_inner(&conn, "builtin.scratchpad")
+            .expect("get module settings");
+        assert_eq!(loaded["content"], "Hello FlowDeck");
+
+        let bad = save_module_settings_inner(
+            &conn,
+            "builtin.scratchpad",
+            serde_json::json!("not-an-object"),
+        );
+        assert!(bad.is_err());
     }
 }

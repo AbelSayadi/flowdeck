@@ -196,5 +196,45 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to record migration 1: {e}"))?;
     }
 
+    let applied_v2: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 2)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 2: {e}"))?;
+
+    if !applied_v2 {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS modules (
+                id TEXT PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                pinned_sidebar INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS module_settings (
+                module_id TEXT PRIMARY KEY,
+                settings_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT NOT NULL
+            );",
+        )
+        .map_err(|e| format!("Failed to apply migration 2: {e}"))?;
+
+        let now = now_iso();
+        log_activity(
+            conn,
+            "Applied database migration v2",
+            "system",
+            "Added modules and module_settings tables.",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 2: {e}"))?;
+    }
+
     Ok(())
 }

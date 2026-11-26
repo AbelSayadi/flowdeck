@@ -1,12 +1,21 @@
-import { ArrowRight, FolderKanban, PanelLeft, Search } from "lucide-react";
+import {
+  ArrowRight,
+  FolderKanban,
+  PanelLeft,
+  Puzzle,
+  Search,
+  Terminal,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NAV_ITEMS } from "@/components/layout/navigation";
+import { moduleRegistry } from "@/modules/registry";
 import { useAppStore } from "@/stores/useAppStore";
+import { useModulesStore } from "@/stores/useModulesStore";
 
 interface PaletteItem {
   id: string;
   label: string;
-  group: string;
+  group: "Navigation" | "Modules" | "Module Commands" | "Workspaces" | "Interface";
   onSelect: () => void;
 }
 
@@ -19,6 +28,10 @@ export function CommandPalette() {
   const sidebarCollapsed = useAppStore((s) => s.settings.sidebarCollapsed);
   const updateSettings = useAppStore((s) => s.updateSettings);
 
+  const moduleStates = useModulesStore((s) => s.states);
+  const openModule = useModulesStore((s) => s.openModule);
+  const closeModule = useModulesStore((s) => s.closeModule);
+
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -28,8 +41,32 @@ export function CommandPalette() {
       id: `nav-${item.id}`,
       label: `Go to ${item.label}`,
       group: "Navigation",
-      onSelect: () => setActivePage(item.id),
+      onSelect: () => {
+        closeModule();
+        setActivePage(item.id);
+      },
     }));
+
+    const enabledModules = moduleRegistry.getAll().filter((mod) => {
+      const st = moduleStates[mod.manifest.id];
+      return st ? st.enabled : mod.manifest.defaultEnabled;
+    });
+
+    const moduleOpenCommands: PaletteItem[] = enabledModules.map((mod) => ({
+      id: `mod-open-${mod.manifest.id}`,
+      label: `Open module: ${mod.manifest.name}`,
+      group: "Modules",
+      onSelect: () => void openModule(mod.manifest.id),
+    }));
+
+    const moduleActionCommands: PaletteItem[] = enabledModules.flatMap((mod) =>
+      mod.manifest.commands.map((cmd) => ({
+        id: `mod-cmd-${mod.manifest.id}-${cmd.id}`,
+        label: `${mod.manifest.name}: ${cmd.title}`,
+        group: "Module Commands" as const,
+        onSelect: () => void openModule(mod.manifest.id, cmd.id),
+      }))
+    );
 
     const wsCommands: PaletteItem[] = workspaces.map((ws) => ({
       id: `ws-${ws.id}`,
@@ -43,13 +80,23 @@ export function CommandPalette() {
         id: "toggle-sidebar",
         label: sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
         group: "Interface",
-        onSelect: () => void updateSettings({ sidebarCollapsed: !sidebarCollapsed }),
+        onSelect: () =>
+          void updateSettings({ sidebarCollapsed: !sidebarCollapsed }),
       },
     ];
 
-    return [...navCommands, ...wsCommands, ...quickCommands];
+    return [
+      ...navCommands,
+      ...moduleOpenCommands,
+      ...moduleActionCommands,
+      ...wsCommands,
+      ...quickCommands,
+    ];
   }, [
     setActivePage,
+    closeModule,
+    moduleStates,
+    openModule,
     workspaces,
     switchWorkspace,
     sidebarCollapsed,
@@ -88,7 +135,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 pt-[14vh] px-4"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-[14vh]"
       onClick={() => setOpen(false)}
     >
       <div
@@ -124,7 +171,7 @@ export function CommandPalette() {
                 runItem(filtered[selectedIndex]);
               }
             }}
-            placeholder="Type a command or destination..."
+            placeholder="Type a command, module, or destination..."
             className="w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
           />
           <kbd className="rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
@@ -155,6 +202,10 @@ export function CommandPalette() {
                     <FolderKanban className="h-3.5 w-3.5 text-zinc-500" />
                   ) : item.group === "Interface" ? (
                     <PanelLeft className="h-3.5 w-3.5 text-zinc-500" />
+                  ) : item.group === "Modules" ? (
+                    <Puzzle className="h-3.5 w-3.5 text-[var(--fd-accent)]" />
+                  ) : item.group === "Module Commands" ? (
+                    <Terminal className="h-3.5 w-3.5 text-zinc-500" />
                   ) : (
                     <ArrowRight className="h-3.5 w-3.5 text-zinc-500" />
                   )}

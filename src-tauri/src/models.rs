@@ -162,3 +162,26 @@ pub struct LocalDataExport {
     pub ideas: Vec<Idea>,
     pub activity: Vec<ActivityEntry>,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModuleState {
+    pub id: String,
+    pub enabled: bool,
+    pub pinned_sidebar: bool,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemSnapshot {
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub family: &'static str,
+    pub cpu_threads: usize,
+    pub app_version: &'static str,
+    pub db_path: String,
+    pub db_size_bytes: u64,
+    pub captured_at: String,
+}
+

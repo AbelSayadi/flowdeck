@@ -32,7 +32,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Modules",
     icon: Puzzle,
     section: "platform",
-    plannedPhase: "Phase 2",
   },
   {
     id: "workflows",

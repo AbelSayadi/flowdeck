@@ -105,7 +105,7 @@ export function SettingsPage() {
             <div className="px-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-600">
               Later Phases
             </div>
-            {["Modules (P2)", "Shortcuts (P3)", "AI Providers (P5)"].map(
+            {["Shortcuts (P3)", "AI Providers (P5)"].map(
               (label) => (
                 <div
                   key={label}

@@ -9,7 +9,9 @@ import {
   DashboardWidgetConfigSchema,
   IdeaSchema,
   LocalDataExportSchema,
+  ModuleStateSchema,
   StorageInfoSchema,
+  SystemSnapshotSchema,
   UpdateIdeaInputSchema,
   UpdateWorkspaceInputSchema,
   WorkspaceSchema,
@@ -21,7 +23,9 @@ import {
   type DashboardWidgetConfig,
   type Idea,
   type LocalDataExport,
+  type ModuleState,
   type StorageInfo,
+  type SystemSnapshot,
   type UpdateIdeaInput,
   type UpdateWorkspaceInput,
   type Workspace,
@@ -125,5 +129,41 @@ export const api = {
   async exportLocalData(): Promise<LocalDataExport> {
     const res = await invoke("export_local_data");
     return LocalDataExportSchema.parse(res);
+  },
+
+  async listModuleStates(): Promise<ModuleState[]> {
+    const res = await invoke("list_module_states");
+    return z.array(ModuleStateSchema).parse(res);
+  },
+
+  async saveModuleState(
+    moduleId: string,
+    enabled: boolean,
+    pinnedSidebar: boolean
+  ): Promise<ModuleState> {
+    const res = await invoke("save_module_state", {
+      moduleId,
+      enabled,
+      pinnedSidebar,
+    });
+    return ModuleStateSchema.parse(res);
+  },
+
+  async getModuleSettings(moduleId: string): Promise<Record<string, unknown>> {
+    const res = await invoke("get_module_settings", { moduleId });
+    return z.record(z.string(), z.unknown()).parse(res);
+  },
+
+  async saveModuleSettings(
+    moduleId: string,
+    settings: Record<string, unknown>
+  ): Promise<Record<string, unknown>> {
+    const res = await invoke("save_module_settings", { moduleId, settings });
+    return z.record(z.string(), z.unknown()).parse(res);
+  },
+
+  async getSystemSnapshot(): Promise<SystemSnapshot> {
+    const res = await invoke("get_system_snapshot");
+    return SystemSnapshotSchema.parse(res);
   },
 };

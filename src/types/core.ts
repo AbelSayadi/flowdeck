@@ -124,3 +124,23 @@ export const LocalDataExportSchema = z.object({
   activity: z.array(ActivityEntrySchema),
 });
 export type LocalDataExport = z.infer<typeof LocalDataExportSchema>;
+
+export const ModuleStateSchema = z.object({
+  id: z.string(),
+  enabled: z.boolean(),
+  pinnedSidebar: z.boolean(),
+  updatedAt: z.string(),
+});
+export type ModuleState = z.infer<typeof ModuleStateSchema>;
+
+export const SystemSnapshotSchema = z.object({
+  os: z.string(),
+  arch: z.string(),
+  family: z.string(),
+  cpuThreads: z.number(),
+  appVersion: z.string(),
+  dbPath: z.string(),
+  dbSizeBytes: z.number(),
+  capturedAt: z.string(),
+});
+export type SystemSnapshot = z.infer<typeof SystemSnapshotSchema>;

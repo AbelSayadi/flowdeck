@@ -5,8 +5,8 @@ use uuid::Uuid;
 use crate::db::{log_activity, now_iso, Database};
 use crate::models::{
     default_dashboard_widgets, ActivityEntry, AppInfo, AppSettings, CreateIdeaInput,
-    CreateWorkspaceInput, DashboardWidgetConfig, Idea, LocalDataExport, StorageInfo,
-    UpdateIdeaInput, UpdateWorkspaceInput, Workspace,
+    CreateWorkspaceInput, DashboardWidgetConfig, Idea, LocalDataExport, ModuleState, StorageInfo,
+    SystemSnapshot, UpdateIdeaInput, UpdateWorkspaceInput, Workspace,
 };
 
 const VALID_ACCENTS: &[&str] = &["sky", "emerald", "amber", "violet"];
@@ -586,3 +586,175 @@ pub fn export_local_data(db: State<'_, Database>) -> Result<LocalDataExport, Str
         activity,
     })
 }
+
+pub fn list_module_states_inner(conn: &Connection) -> Result<Vec<ModuleState>, String> {
+    let mut stmt = conn
+        .prepare("SELECT id, enabled, pinned_sidebar, updated_at FROM modules ORDER BY id ASC")
+        .map_err(|e| format!("Failed to prepare modules query: {e}"))?;
+
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(ModuleState {
+                id: row.get(0)?,
+                enabled: row.get::<_, i64>(1)? != 0,
+                pinned_sidebar: row.get::<_, i64>(2)? != 0,
+                updated_at: row.get(3)?,
+            })
+        })
+        .map_err(|e| format!("Failed to query modules: {e}"))?;
+
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|e| format!("Failed to read module row: {e}"))
+}
+
+pub fn upsert_module_state_inner(
+    conn: &Connection,
+    module_id: &str,
+    enabled: bool,
+    pinned_sidebar: bool,
+) -> Result<ModuleState, String> {
+    let trimmed = module_id.trim();
+    if trimmed.is_empty() || trimmed.len() > 100 {
+        return Err("Invalid module ID.".to_string());
+    }
+    let now = now_iso();
+    let enabled_i = if enabled { 1 } else { 0 };
+    let pinned_i = if pinned_sidebar { 1 } else { 0 };
+
+    conn.execute(
+        "INSERT INTO modules (id, enabled, pinned_sidebar, updated_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT(id) DO UPDATE SET
+           enabled = excluded.enabled,
+           pinned_sidebar = excluded.pinned_sidebar,
+           updated_at = excluded.updated_at",
+        params![trimmed, enabled_i, pinned_i, &now],
+    )
+    .map_err(|e| format!("Failed to save module state: {e}"))?;
+
+    Ok(ModuleState {
+        id: trimmed.to_string(),
+        enabled,
+        pinned_sidebar,
+        updated_at: now,
+    })
+}
+
+pub fn get_module_settings_inner(
+    conn: &Connection,
+    module_id: &str,
+) -> Result<serde_json::Value, String> {
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT settings_json FROM module_settings WHERE module_id = ?1",
+            params![module_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|e| format!("Failed to read module settings: {e}"))?;
+
+    match raw {
+        Some(json) => serde_json::from_str(&json)
+            .map_err(|e| format!("Failed to parse module settings: {e}")),
+        None => Ok(serde_json::json!({})),
+    }
+}
+
+pub fn save_module_settings_inner(
+    conn: &Connection,
+    module_id: &str,
+    settings: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let trimmed = module_id.trim();
+    if trimmed.is_empty() || trimmed.len() > 100 {
+        return Err("Invalid module ID.".to_string());
+    }
+    if !settings.is_object() {
+        return Err("Module settings must be a JSON object.".to_string());
+    }
+    let json = serde_json::to_string(&settings)
+        .map_err(|e| format!("Failed to serialize module settings: {e}"))?;
+    let now = now_iso();
+
+    conn.execute(
+        "INSERT INTO module_settings (module_id, settings_json, updated_at)
+         VALUES (?1, ?2, ?3)
+         ON CONFLICT(module_id) DO UPDATE SET
+           settings_json = excluded.settings_json,
+           updated_at = excluded.updated_at",
+        params![trimmed, json, now],
+    )
+    .map_err(|e| format!("Failed to save module settings: {e}"))?;
+
+    Ok(settings)
+}
+
+#[tauri::command]
+pub fn list_module_states(db: State<'_, Database>) -> Result<Vec<ModuleState>, String> {
+    let conn = db.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    list_module_states_inner(&conn)
+}
+
+#[tauri::command]
+pub fn save_module_state(
+    db: State<'_, Database>,
+    module_id: String,
+    enabled: bool,
+    pinned_sidebar: bool,
+) -> Result<ModuleState, String> {
+    let conn = db.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    let state = upsert_module_state_inner(&conn, &module_id, enabled, pinned_sidebar)?;
+    let action = if enabled {
+        "Updated module state"
+    } else {
+        "Disabled module"
+    };
+    log_activity(&conn, action, "modules", &module_id)?;
+    Ok(state)
+}
+
+#[tauri::command]
+pub fn get_module_settings(
+    db: State<'_, Database>,
+    module_id: String,
+) -> Result<serde_json::Value, String> {
+    let conn = db.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    get_module_settings_inner(&conn, &module_id)
+}
+
+#[tauri::command]
+pub fn save_module_settings(
+    db: State<'_, Database>,
+    module_id: String,
+    settings: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let conn = db.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+    save_module_settings_inner(&conn, &module_id, settings)
+}
+
+#[tauri::command]
+pub fn get_system_snapshot(db: State<'_, Database>) -> Result<SystemSnapshot, String> {
+    let cpu_threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+
+    let (db_path, db_size_bytes) = match &db.path {
+        Some(path) => {
+            let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+            (path.display().to_string(), size)
+        }
+        None => ("in-memory".to_string(), 0),
+    };
+
+    Ok(SystemSnapshot {
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        family: std::env::consts::FAMILY,
+        cpu_threads,
+        app_version: env!("CARGO_PKG_VERSION"),
+        db_path,
+        db_size_bytes,
+        captured_at: now_iso(),
+    })
+}
+
