@@ -30,6 +30,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_global_hotkey() -> String {
+    "Alt+Space".to_string()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -45,6 +49,8 @@ pub struct AppSettings {
     pub glass_strength: String,
     #[serde(default = "default_true")]
     pub minimize_to_tray: bool,
+    #[serde(default = "default_global_hotkey")]
+    pub global_hotkey: String,
 }
 
 impl Default for AppSettings {
@@ -59,6 +65,7 @@ impl Default for AppSettings {
             theme_preset: default_theme_preset(),
             glass_strength: default_glass_strength(),
             minimize_to_tray: true,
+            global_hotkey: default_global_hotkey(),
         }
     }
 }
@@ -713,5 +720,14 @@ pub struct UpdateCustomWidgetInput {
     pub category: String,
     pub html: String,
     pub default_span: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClipboardEntry {
+    pub id: String,
+    pub content: String,
+    pub pinned: bool,
+    pub created_at: String,
 }
 

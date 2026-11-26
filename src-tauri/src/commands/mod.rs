@@ -1,3 +1,4 @@
+pub mod desktop;
 pub mod phase3;
 pub mod phase4;
 pub mod phase5;

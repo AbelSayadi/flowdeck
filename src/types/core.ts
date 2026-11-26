@@ -63,6 +63,7 @@ export const AppSettingsSchema = z.object({
   themePreset: ThemePresetSchema.default("midnight"),
   glassStrength: GlassStrengthSchema.default("balanced"),
   minimizeToTray: z.boolean().default(true),
+  globalHotkey: z.string().default("Alt+Space"),
 });
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
 
@@ -607,3 +608,11 @@ export const UpdateCustomWidgetInputSchema =
 export type UpdateCustomWidgetInput = z.infer<
   typeof UpdateCustomWidgetInputSchema
 >;
+
+export const ClipboardEntrySchema = z.object({
+  id: z.string(),
+  content: z.string(),
+  pinned: z.boolean(),
+  createdAt: z.string(),
+});
+export type ClipboardEntry = z.infer<typeof ClipboardEntrySchema>;

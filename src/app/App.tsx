@@ -39,6 +39,11 @@ const ActivityPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
 );
+const FloatingWidgetView = lazy(() =>
+  import("@/widgets/FloatingWidgetView").then((m) => ({
+    default: m.FloatingWidgetView,
+  }))
+);
 
 registerBuiltInModules();
 
@@ -51,7 +56,7 @@ function PageFallback() {
   );
 }
 
-export function App() {
+function MainApp() {
   const initialized = useAppStore((s) => s.initialized);
   const activePage = useAppStore((s) => s.activePage);
   const bootstrap = useAppStore((s) => s.bootstrap);
@@ -118,4 +123,21 @@ export function App() {
       <Suspense fallback={<PageFallback />}>{renderPage()}</Suspense>
     </AppShell>
   );
+}
+
+export function App() {
+  const floatingWidgetId =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("widget")
+      : null;
+
+  if (floatingWidgetId) {
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <FloatingWidgetView widgetId={floatingWidgetId} />
+      </Suspense>
+    );
+  }
+
+  return <MainApp />;
 }

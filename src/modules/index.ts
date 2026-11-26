@@ -1,3 +1,4 @@
+import { clipboardHistoryModule } from "@/modules/builtin/clipboard-history";
 import { fileSearchModule } from "@/modules/builtin/file-search";
 import { launcherModule } from "@/modules/builtin/launcher";
 import { quickNotesModule } from "@/modules/builtin/quick-notes";
@@ -13,6 +14,7 @@ export function registerBuiltInModules(): void {
   if (registered) return;
   moduleRegistry.register(launcherModule);
   moduleRegistry.register(quickNotesModule);
+  moduleRegistry.register(clipboardHistoryModule);
   moduleRegistry.register(fileSearchModule);
   moduleRegistry.register(sessionSnapshotModule);
   moduleRegistry.register(scratchpadModule);

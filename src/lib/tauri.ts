@@ -10,6 +10,7 @@ import {
   AiTaskEntrySchema,
   AppInfoSchema,
   AppSettingsSchema,
+  ClipboardEntrySchema,
   CommandOutputSchema,
   CreateAgentProfileInputSchema,
   CreateCustomWidgetInputSchema,
@@ -64,6 +65,7 @@ import {
   type AiToolCall,
   type AppInfo,
   type AppSettings,
+  type ClipboardEntry,
   type CommandOutput,
   type CreateAgentProfileInput,
   type CreateCustomWidgetInput,
@@ -699,5 +701,47 @@ export const api = {
 
   async quitApp(): Promise<void> {
     await invoke("quit_app");
+  },
+
+  async updateGlobalHotkey(hotkey: string): Promise<string> {
+    const res = await invoke("update_global_hotkey", { hotkey });
+    return z.string().parse(res);
+  },
+
+  async listClipboardHistory(limit = 100): Promise<ClipboardEntry[]> {
+    const res = await invoke("list_clipboard_history", { limit });
+    return z.array(ClipboardEntrySchema).parse(res);
+  },
+
+  async toggleClipboardPin(id: string, pinned: boolean): Promise<void> {
+    await invoke("toggle_clipboard_pin", { id, pinned });
+  },
+
+  async copyClipboardEntry(id: string): Promise<void> {
+    await invoke("copy_clipboard_entry", { id });
+  },
+
+  async deleteClipboardEntry(id: string): Promise<void> {
+    await invoke("delete_clipboard_entry", { id });
+  },
+
+  async clearClipboardHistory(keepPinned = true): Promise<void> {
+    await invoke("clear_clipboard_history", { keepPinned });
+  },
+
+  async getWidgetInstance(id: string): Promise<WidgetInstance> {
+    const res = await invoke("get_widget_instance", { id });
+    return WidgetInstanceSchema.parse(res);
+  },
+
+  async openFloatingWidget(widgetId: string, title: string): Promise<void> {
+    await invoke("open_floating_widget", { widgetId, title });
+  },
+
+  async setFloatingAlwaysOnTop(
+    label: string,
+    alwaysOnTop: boolean
+  ): Promise<void> {
+    await invoke("set_floating_always_on_top", { label, alwaysOnTop });
   },
 };

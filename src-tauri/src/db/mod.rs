@@ -754,5 +754,42 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to record migration 8: {e}"))?;
     }
 
+    let applied_v9: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 9)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 9: {e}"))?;
+
+    if !applied_v9 {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS clipboard_history (
+                id TEXT PRIMARY KEY,
+                content TEXT NOT NULL,
+                pinned INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_clipboard_created
+              ON clipboard_history(pinned DESC, created_at DESC);",
+        )
+        .map_err(|e| format!("Failed to apply migration 9: {e}"))?;
+
+        let now = now_iso();
+        log_activity(
+            conn,
+            "Applied database migration v9",
+            "system",
+            "Added clipboard_history table for background clipboard tracking.",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (9, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 9: {e}"))?;
+    }
+
     Ok(())
 }

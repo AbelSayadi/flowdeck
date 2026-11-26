@@ -2,8 +2,10 @@ import {
   ArrowDown,
   ArrowUp,
   Columns2,
+  GripVertical,
   LayoutGrid,
   Maximize2,
+  PictureInPicture2,
   Plus,
   SlidersHorizontal,
   Square,
@@ -15,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Dialog } from "@/components/ui/Dialog";
 import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
+import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useToastStore } from "@/stores/useToastStore";
 import { useWidgetsStore } from "@/stores/useWidgetsStore";
@@ -45,6 +48,8 @@ export function DashboardPage() {
   const [customizing, setCustomizing] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [focusedWidgetId, setFocusedWidgetId] = useState<string | null>(null);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   useEffect(() => {
     void loadForWorkspace(activeWorkspaceId);
@@ -61,6 +66,36 @@ export function DashboardPage() {
     const [moved] = ordered.splice(index, 1);
     ordered.splice(target, 0, moved);
     void reorderInstances(activeWorkspaceId, ordered);
+  };
+
+  const handleDropOnWidget = (targetId: string) => {
+    if (!draggedId || draggedId === targetId) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const ordered = instances.map((w) => w.id);
+    const fromIdx = ordered.indexOf(draggedId);
+    const toIdx = ordered.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) {
+      setDraggedId(null);
+      setDragOverId(null);
+      return;
+    }
+    const [moved] = ordered.splice(fromIdx, 1);
+    ordered.splice(toIdx, 0, moved);
+    setDraggedId(null);
+    setDragOverId(null);
+    void reorderInstances(activeWorkspaceId, ordered);
+  };
+
+  const handleDetachWidget = async (inst: WidgetInstance) => {
+    try {
+      await api.openFloatingWidget(inst.id, inst.title);
+      pushToast(`Floated "${inst.title}" on top of your desktop`, "success");
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : String(err), "error");
+    }
   };
 
   const handleUpdateConfig = (
@@ -82,7 +117,7 @@ export function DashboardPage() {
         title={activeWorkspace ? `${activeWorkspace.name} Board` : "Dashboard"}
         description={
           activeWorkspace?.description ||
-          "Personal glass board — double-click any widget header to open Focus Mode."
+          "Personal glass board — drag widgets to reorder, float any widget on top of your desktop, or double-click a header for Focus Mode."
         }
         actions={
           <>
@@ -134,17 +169,48 @@ export function DashboardPage() {
             return (
               <Card
                 key={inst.id}
+                draggable
+                onDragStart={(e) => {
+                  setDraggedId(inst.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", inst.id);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (draggedId && draggedId !== inst.id) {
+                    setDragOverId(inst.id);
+                  }
+                }}
+                onDragLeave={() => {
+                  if (dragOverId === inst.id) {
+                    setDragOverId(null);
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDropOnWidget(inst.id);
+                }}
+                onDragEnd={() => {
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
                 className={cn(
+                  "transition-all",
                   inst.span === 2 && "lg:col-span-2",
-                  WIDGET_ACCENT_STYLES[inst.accent]
+                  WIDGET_ACCENT_STYLES[inst.accent],
+                  draggedId === inst.id && "opacity-55 scale-[0.99]",
+                  dragOverId === inst.id &&
+                    "ring-2 ring-[var(--fd-accent)] border-[var(--fd-accent-border)]"
                 )}
               >
                 <CardHeader
                   onDoubleClick={() => setFocusedWidgetId(inst.id)}
-                  className="select-none"
-                  title="Double-click for Focus Mode"
+                  className="select-none cursor-grab active:cursor-grabbing"
+                  title="Drag to reorder · Double-click for Focus Mode"
                 >
                   <CardTitle className="flex items-center gap-2">
+                    <GripVertical className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
                     {Icon && (
                       <Icon className="h-4 w-4 text-[var(--fd-accent)]" />
                     )}
@@ -222,15 +288,26 @@ export function DashboardPage() {
                         </Button>
                       </>
                     ) : (
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => setFocusedWidgetId(inst.id)}
-                        title="Focus Mode"
-                        aria-label="Open widget in Focus Mode"
-                      >
-                        <Maximize2 className="h-3.5 w-3.5 text-zinc-500 hover:text-zinc-200" />
-                      </Button>
+                      <>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => void handleDetachWidget(inst)}
+                          title="Float on Desktop (Always-on-Top)"
+                          aria-label="Detach widget into floating window"
+                        >
+                          <PictureInPicture2 className="h-3.5 w-3.5 text-zinc-500 hover:text-[var(--fd-accent)]" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => setFocusedWidgetId(inst.id)}
+                          title="Focus Mode"
+                          aria-label="Open widget in Focus Mode"
+                        >
+                          <Maximize2 className="h-3.5 w-3.5 text-zinc-500 hover:text-zinc-200" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </CardHeader>

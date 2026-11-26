@@ -1,4 +1,5 @@
 import {
+  ClipboardList,
   Cpu,
   FileSearch,
   Folder,
@@ -24,6 +25,7 @@ const ICON_MAP: Record<ModuleIconName, LucideIcon> = {
   notebook: NotebookPen,
   "file-search": FileSearch,
   layers: Layers,
+  clipboard: ClipboardList,
 };
 
 export function getModuleIcon(name: ModuleIconName): LucideIcon {

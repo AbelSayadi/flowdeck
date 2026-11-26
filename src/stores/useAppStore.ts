@@ -73,6 +73,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   themePreset: "midnight",
   glassStrength: "balanced",
   minimizeToTray: true,
+  globalHotkey: "Alt+Space",
 };
 
 function applyThemeAttributes(settings: AppSettings) {

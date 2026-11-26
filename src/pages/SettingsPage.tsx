@@ -53,6 +53,13 @@ const GLASS_LEVELS: { id: GlassStrength; label: string }[] = [
   { id: "frosted", label: "Frosted (More Blur)" },
 ];
 
+const HOTKEY_PRESETS = [
+  { label: "Alt+Space", value: "Alt+Space" },
+  { label: "Ctrl+Shift+Space", value: "Ctrl+Shift+Space" },
+  { label: "Ctrl+Alt+F", value: "Ctrl+Alt+F" },
+  { label: "Disabled", value: "" },
+];
+
 type SettingsTab = "appearance" | "dashboard" | "ai" | "behavior" | "storage";
 
 export function SettingsPage() {
@@ -76,6 +83,35 @@ export function SettingsPage() {
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [backupPath, setBackupPath] = useState("");
   const [restorePath, setRestorePath] = useState("");
+  const [hotkeyInput, setHotkeyInput] = useState(
+    settings.globalHotkey ?? "Alt+Space"
+  );
+  const [savingHotkey, setSavingHotkey] = useState(false);
+
+  useEffect(() => {
+    setHotkeyInput(settings.globalHotkey ?? "Alt+Space");
+  }, [settings.globalHotkey]);
+
+  const applyGlobalHotkey = async (nextHotkey: string) => {
+    setSavingHotkey(true);
+    try {
+      const saved = await api.updateGlobalHotkey(nextHotkey);
+      setHotkeyInput(saved);
+      useAppStore.setState((s) => ({
+        settings: { ...s.settings, globalHotkey: saved },
+      }));
+      pushToast(
+        saved
+          ? `Global summon hotkey set to ${saved}`
+          : "Global summon hotkey disabled",
+        "success"
+      );
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setSavingHotkey(false);
+    }
+  };
 
   useEffect(() => {
     void api.getUserHomeDir().then((home) => {
@@ -368,6 +404,51 @@ export function SettingsPage() {
                     }
                     ariaLabel="Toggle minimize to system tray"
                   />
+                </div>
+
+                <div className="space-y-2.5 border-t border-white/[0.08] pt-4">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      Global Summon Hotkey
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Press this shortcut anywhere in Windows to show or hide FlowDeck instantly (even when minimized to tray).
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {HOTKEY_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        disabled={savingHotkey}
+                        onClick={() => void applyGlobalHotkey(preset.value)}
+                        className={cn(
+                          "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
+                          (settings.globalHotkey ?? "") === preset.value
+                            ? "border-[var(--fd-accent-border)] bg-[var(--fd-accent-soft)] text-zinc-50"
+                            : "border-white/[0.09] bg-black/25 text-zinc-400 hover:border-white/[0.18] hover:text-zinc-200"
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={hotkeyInput}
+                      onChange={(e) => setHotkeyInput(e.target.value)}
+                      placeholder="Alt+Space (leave empty to disable)"
+                      className="h-8 max-w-xs font-mono text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={savingHotkey}
+                      onClick={() => void applyGlobalHotkey(hotkeyInput)}
+                    >
+                      Apply Hotkey
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between border-t border-white/[0.08] pt-4">

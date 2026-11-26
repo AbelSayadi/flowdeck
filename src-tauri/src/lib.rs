@@ -11,6 +11,7 @@ use crate::db::Database;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -18,7 +19,19 @@ pub fn run() {
                 .map_err(|e| format!("Could not resolve app data directory: {e}"))?;
             let db_path = app_data_dir.join("flowdeck.db");
             let database = Database::open(db_path)?;
+
+            let initial_hotkey = database
+                .conn
+                .lock()
+                .ok()
+                .and_then(|c| commands::read_settings_inner(&c).ok())
+                .map(|s| s.global_hotkey)
+                .unwrap_or_else(|| "Alt+Space".to_string());
+
             app.manage(database);
+
+            let _ = commands::desktop::register_summon_shortcut(app.handle(), &initial_hotkey);
+            commands::desktop::start_clipboard_watcher(app.handle().clone());
 
             #[cfg(target_os = "windows")]
             if let Some(window) = app.get_webview_window("main") {
@@ -195,6 +208,15 @@ pub fn run() {
             commands::widgets::delete_custom_widget,
             commands::widgets::hide_to_tray,
             commands::widgets::quit_app,
+            commands::desktop::update_global_hotkey,
+            commands::desktop::list_clipboard_history,
+            commands::desktop::toggle_clipboard_pin,
+            commands::desktop::copy_clipboard_entry,
+            commands::desktop::delete_clipboard_entry,
+            commands::desktop::clear_clipboard_history,
+            commands::desktop::get_widget_instance,
+            commands::desktop::open_floating_widget,
+            commands::desktop::set_floating_always_on_top,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -202,6 +224,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use super::commands::desktop::*;
     use super::commands::phase3::*;
     use super::commands::phase4::*;
     use super::commands::phase5::*;
@@ -692,5 +715,21 @@ mod tests {
         .expect("create custom widget");
         assert_eq!(list_custom_widgets_inner(&conn).unwrap().len(), 1);
         assert_eq!(custom.name, "Mini Meter");
+    }
+
+    #[test]
+    fn desktop_v9_clipboard_dedup_works() {
+        let db = Database::open_in_memory().expect("open db");
+        let conn = db.conn.lock().unwrap();
+
+        let first = record_clipboard_text_inner(&conn, "hello flowdeck").expect("insert 1");
+        assert!(first.is_some());
+        let dup = record_clipboard_text_inner(&conn, "hello flowdeck").expect("dedup");
+        assert!(dup.is_none());
+        let second = record_clipboard_text_inner(&conn, "second snippet").expect("insert 2");
+        assert!(second.is_some());
+
+        let list = list_clipboard_history_inner(&conn, 10).expect("list clipboard");
+        assert_eq!(list.len(), 2);
     }
 }
