@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { api } from "@/lib/tauri";
+import { ImportedModuleFrame } from "@/modules/imported/ImportedModuleFrame";
 import { moduleRegistry } from "@/modules/registry";
+import { ModuleManifestSchema } from "@/modules/types";
 import { useAppStore } from "@/stores/useAppStore";
 
 export interface RuntimeModuleState {
@@ -10,6 +12,7 @@ export interface RuntimeModuleState {
 
 interface ModulesStoreState {
   loaded: boolean;
+  registryVersion: number;
   states: Record<string, RuntimeModuleState>;
   settingsByModule: Record<string, Record<string, unknown>>;
   activeModuleId: string | null;
@@ -23,6 +26,7 @@ interface ModulesStoreState {
     moduleId: string,
     patch: Record<string, unknown>
   ) => Promise<void>;
+  removeImportedModule: (moduleId: string) => Promise<void>;
   openModule: (moduleId: string, commandId?: string) => Promise<void>;
   closeModule: () => void;
   clearPendingCommand: () => void;
@@ -30,13 +34,28 @@ interface ModulesStoreState {
 
 export const useModulesStore = create<ModulesStoreState>((set, get) => ({
   loaded: false,
+  registryVersion: 0,
   states: {},
   settingsByModule: {},
   activeModuleId: null,
   pendingCommandId: null,
 
   async loadModules() {
-    const persisted = await api.listModuleStates();
+    const [persisted, imported] = await Promise.all([
+      api.listModuleStates(),
+      api.listImportedModules(),
+    ]);
+
+    for (const rec of imported) {
+      const parsed = ModuleManifestSchema.safeParse(rec.manifest);
+      if (parsed.success) {
+        moduleRegistry.registerOrReplace({
+          manifest: parsed.data,
+          Component: ImportedModuleFrame,
+        });
+      }
+    }
+
     const persistedMap = new Map(persisted.map((s) => [s.id, s]));
     const states: Record<string, RuntimeModuleState> = {};
 
@@ -53,7 +72,11 @@ export const useModulesStore = create<ModulesStoreState>((set, get) => ({
           };
     }
 
-    set({ loaded: true, states });
+    set((s) => ({
+      loaded: true,
+      registryVersion: s.registryVersion + 1,
+      states,
+    }));
   },
 
   async setModuleEnabled(moduleId, enabled) {
@@ -116,6 +139,18 @@ export const useModulesStore = create<ModulesStoreState>((set, get) => ({
       },
     }));
     await api.saveModuleSettings(moduleId, merged);
+  },
+
+  async removeImportedModule(moduleId) {
+    await api.removeImportedModule(moduleId);
+    moduleRegistry.unregister(moduleId);
+    set((s) => ({
+      activeModuleId: s.activeModuleId === moduleId ? null : s.activeModuleId,
+    }));
+    await Promise.all([
+      get().loadModules(),
+      useAppStore.getState().refreshActivity(),
+    ]);
   },
 
   async openModule(moduleId, commandId) {

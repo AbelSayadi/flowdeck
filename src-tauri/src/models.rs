@@ -522,3 +522,41 @@ pub struct AiOrchestratorResponse {
     pub model: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportedModuleRecord {
+    pub id: String,
+    pub manifest: serde_json::Value,
+    pub install_dir: String,
+    pub entry_file: String,
+    pub installed_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModuleInspectionResult {
+    pub source_kind: String,
+    pub manifest: serde_json::Value,
+    pub entry_file: String,
+    pub file_count: usize,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateModuleTemplateInput {
+    pub destination_dir: String,
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub category: String,
+    pub auto_install: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateCreationResult {
+    pub module_dir: String,
+    pub installed: Option<ImportedModuleRecord>,
+}
+

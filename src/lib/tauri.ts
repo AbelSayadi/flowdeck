@@ -12,6 +12,7 @@ import {
   CommandOutputSchema,
   CreateIdeaInputSchema,
   CreateLauncherItemInputSchema,
+  CreateModuleTemplateInputSchema,
   CreateNoteInputSchema,
   CreateSessionInputSchema,
   CreateWorkflowInputSchema,
@@ -20,14 +21,17 @@ import {
   FileSearchInputSchema,
   FileSearchResultSchema,
   IdeaSchema,
+  ImportedModuleRecordSchema,
   LauncherItemSchema,
   LocalDataExportSchema,
+  ModuleInspectionResultSchema,
   ModuleStateSchema,
   NoteSchema,
   RecordWorkflowRunInputSchema,
   SessionSnapshotSchema,
   StorageInfoSchema,
   SystemSnapshotSchema,
+  TemplateCreationResultSchema,
   UpdateAiProviderInputSchema,
   UpdateIdeaInputSchema,
   UpdateLauncherItemInputSchema,
@@ -50,6 +54,7 @@ import {
   type CommandOutput,
   type CreateIdeaInput,
   type CreateLauncherItemInput,
+  type CreateModuleTemplateInput,
   type CreateNoteInput,
   type CreateSessionInput,
   type CreateWorkflowInput,
@@ -58,15 +63,18 @@ import {
   type FileSearchInput,
   type FileSearchResult,
   type Idea,
+  type ImportedModuleRecord,
   type LauncherItem,
   type LauncherKind,
   type LocalDataExport,
+  type ModuleInspectionResult,
   type ModuleState,
   type Note,
   type RecordWorkflowRunInput,
   type SessionSnapshot,
   type StorageInfo,
   type SystemSnapshot,
+  type TemplateCreationResult,
   type UpdateAiProviderInput,
   type UpdateIdeaInput,
   type UpdateLauncherItemInput,
@@ -449,5 +457,52 @@ export const api = {
   }): Promise<AiOrchestratorResponse> {
     const res = await invoke("ai_orchestrator_turn", { input });
     return AiOrchestratorResponseSchema.parse(res);
+  },
+
+  async inspectModuleSource(
+    sourcePath: string
+  ): Promise<ModuleInspectionResult> {
+    const res = await invoke("inspect_module_source", { sourcePath });
+    return ModuleInspectionResultSchema.parse(res);
+  },
+
+  async installImportedModule(
+    sourcePath: string
+  ): Promise<ImportedModuleRecord> {
+    const res = await invoke("install_imported_module", { sourcePath });
+    return ImportedModuleRecordSchema.parse(res);
+  },
+
+  async listImportedModules(): Promise<ImportedModuleRecord[]> {
+    const res = await invoke("list_imported_modules");
+    return z.array(ImportedModuleRecordSchema).parse(res);
+  },
+
+  async getImportedModuleEntry(moduleId: string): Promise<string> {
+    const res = await invoke("get_imported_module_entry", { moduleId });
+    return z.string().parse(res);
+  },
+
+  async removeImportedModule(moduleId: string): Promise<void> {
+    await invoke("remove_imported_module", { moduleId });
+  },
+
+  async exportModuleZip(
+    moduleId: string,
+    destinationPath: string
+  ): Promise<string> {
+    const res = await invoke("export_module_zip", {
+      moduleId,
+      destinationPath,
+    });
+    return z.string().parse(res);
+  },
+
+  async createCustomModuleTemplate(
+    input: CreateModuleTemplateInput
+  ): Promise<TemplateCreationResult> {
+    const valid = CreateModuleTemplateInputSchema.parse(input);
+    const res = await invoke("create_custom_module_template", { input: valid });
+    return TemplateCreationResultSchema.parse(res);
   },
 };

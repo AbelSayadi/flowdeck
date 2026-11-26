@@ -421,3 +421,43 @@ export const AiOrchestratorResponseSchema = z.object({
 export type AiOrchestratorResponse = z.infer<
   typeof AiOrchestratorResponseSchema
 >;
+
+export const ImportedModuleRecordSchema = z.object({
+  id: z.string(),
+  manifest: z.record(z.string(), z.unknown()),
+  installDir: z.string(),
+  entryFile: z.string(),
+  installedAt: z.string(),
+});
+export type ImportedModuleRecord = z.infer<typeof ImportedModuleRecordSchema>;
+
+export const ModuleInspectionResultSchema = z.object({
+  sourceKind: z.string(),
+  manifest: z.record(z.string(), z.unknown()),
+  entryFile: z.string(),
+  fileCount: z.number(),
+  warnings: z.array(z.string()),
+});
+export type ModuleInspectionResult = z.infer<
+  typeof ModuleInspectionResultSchema
+>;
+
+export const CreateModuleTemplateInputSchema = z.object({
+  destinationDir: z.string().trim().min(1),
+  id: z.string().trim().min(3),
+  name: z.string().trim().min(1),
+  description: z.string().trim().default(""),
+  category: z.string().trim().default("Custom"),
+  autoInstall: z.boolean().default(true),
+});
+export type CreateModuleTemplateInput = z.infer<
+  typeof CreateModuleTemplateInputSchema
+>;
+
+export const TemplateCreationResultSchema = z.object({
+  moduleDir: z.string(),
+  installed: ImportedModuleRecordSchema.nullable(),
+});
+export type TemplateCreationResult = z.infer<
+  typeof TemplateCreationResultSchema
+>;

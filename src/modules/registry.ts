@@ -19,6 +19,18 @@ class ModuleRegistry {
     });
   }
 
+  registerOrReplace(mod: FlowDeckModule): void {
+    const validated = ModuleManifestSchema.parse(mod.manifest);
+    this.modules.set(validated.id, {
+      manifest: validated,
+      Component: mod.Component,
+    });
+  }
+
+  unregister(id: string): void {
+    this.modules.delete(id);
+  }
+
   getAll(): FlowDeckModule[] {
     return Array.from(this.modules.values());
   }

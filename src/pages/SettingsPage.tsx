@@ -108,7 +108,7 @@ export function SettingsPage() {
             <div className="px-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-600">
               Later Phases
             </div>
-            {["Module Import (P6)", "Triggers (P7)"].map((label) => (
+            {["Triggers (P7)", "Backup & Restore (P8)"].map((label) => (
                 <div
                   key={label}
                   className="px-3 py-1.5 text-xs text-zinc-600"

@@ -90,6 +90,13 @@ pub fn run() {
             commands::phase5::list_ai_tasks,
             commands::phase5::record_ai_task,
             commands::phase5::ai_orchestrator_turn,
+            commands::phase6::inspect_module_source,
+            commands::phase6::install_imported_module,
+            commands::phase6::list_imported_modules,
+            commands::phase6::get_imported_module_entry,
+            commands::phase6::remove_imported_module,
+            commands::phase6::export_module_zip,
+            commands::phase6::create_custom_module_template,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -100,6 +107,7 @@ mod tests {
     use super::commands::phase3::*;
     use super::commands::phase4::*;
     use super::commands::phase5::*;
+    use super::commands::phase6::*;
     use super::commands::*;
     use super::db::Database;
     use super::models::*;
@@ -388,5 +396,63 @@ mod tests {
         assert_eq!(plan, vec!["List ideas"]);
         assert_eq!(tools.len(), 1);
         assert_eq!(tools[0].tool_name, "list_ideas");
+    }
+
+    #[test]
+    fn phase6_manifest_validation_template_zip_export_and_import() {
+        let bad = validate_manifest_value(&serde_json::json!({
+            "id": "builtin.hack",
+            "name": "Bad",
+            "version": "1.0.0",
+            "description": "Invalid prefix"
+        }));
+        assert!(bad.is_err());
+
+        let traversal = validate_manifest_value(&serde_json::json!({
+            "id": "custom.bad",
+            "name": "Bad",
+            "version": "1.0.0",
+            "description": "Traversal",
+            "entry": "../secret.html"
+        }));
+        assert!(traversal.is_err());
+
+        let db = Database::open_in_memory().expect("open db");
+        let conn = db.conn.lock().unwrap();
+        let tmp = std::env::temp_dir().join(format!("flowdeck-p6-{}", uuid::Uuid::new_v4()));
+        let modules_root = tmp.join("installed");
+        let scaffold_root = tmp.join("scaffold");
+        std::fs::create_dir_all(&scaffold_root).unwrap();
+
+        let created = create_custom_module_template_inner(
+            &conn,
+            &modules_root,
+            CreateModuleTemplateInput {
+                destination_dir: scaffold_root.display().to_string(),
+                id: "custom.counter".to_string(),
+                name: "Counter Tool".to_string(),
+                description: "Simple custom counter".to_string(),
+                category: "Custom".to_string(),
+                auto_install: true,
+            },
+        )
+        .expect("create & install template");
+        assert!(created.installed.is_some());
+        assert_eq!(list_imported_modules_inner(&conn).unwrap().len(), 1);
+
+        let zip_path = tmp.join("counter.zip");
+        export_module_zip_inner(&conn, "custom.counter", &zip_path.display().to_string())
+            .expect("export zip");
+        assert!(zip_path.is_file());
+
+        let inspected =
+            inspect_module_source_inner(&zip_path.display().to_string()).expect("inspect zip");
+        assert_eq!(inspected.source_kind, "zip");
+        assert_eq!(inspected.manifest["id"], "custom.counter");
+
+        remove_imported_module_inner(&conn, "custom.counter").expect("remove module");
+        assert!(list_imported_modules_inner(&conn).unwrap().is_empty());
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

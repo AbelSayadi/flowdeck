@@ -469,5 +469,40 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to record migration 5: {e}"))?;
     }
 
+    let applied_v6: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 6)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 6: {e}"))?;
+
+    if !applied_v6 {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS imported_modules (
+                id TEXT PRIMARY KEY,
+                manifest_json TEXT NOT NULL,
+                install_dir TEXT NOT NULL,
+                entry_file TEXT NOT NULL,
+                installed_at TEXT NOT NULL
+            );",
+        )
+        .map_err(|e| format!("Failed to apply migration 6: {e}"))?;
+
+        let now = now_iso();
+        log_activity(
+            conn,
+            "Applied database migration v6",
+            "system",
+            "Added imported_modules table for custom and imported modules.",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (6, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 6: {e}"))?;
+    }
+
     Ok(())
 }
