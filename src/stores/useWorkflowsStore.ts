@@ -2,10 +2,12 @@ import { create } from "zustand";
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import type {
+  CreateTriggerInput,
   CreateWorkflowInput,
   UpdateWorkflowInput,
   Workflow,
   WorkflowRun,
+  WorkflowTrigger,
 } from "@/types/core";
 import {
   WorkflowExecutionController,
@@ -17,16 +19,25 @@ let activeController: WorkflowExecutionController | null = null;
 interface WorkflowsStoreState {
   workflows: Workflow[];
   runs: WorkflowRun[];
+  triggers: WorkflowTrigger[];
   liveRun: LiveRunState | null;
 
   loadWorkflows: () => Promise<void>;
   loadRuns: (workflowId?: string) => Promise<void>;
+  loadTriggers: () => Promise<void>;
   createWorkflow: (input: CreateWorkflowInput) => Promise<Workflow>;
   updateWorkflow: (input: UpdateWorkflowInput) => Promise<Workflow>;
   duplicateWorkflow: (id: string) => Promise<Workflow>;
   deleteWorkflow: (id: string) => Promise<void>;
 
-  runWorkflow: (workflow: Workflow) => Promise<void>;
+  createTrigger: (input: CreateTriggerInput) => Promise<WorkflowTrigger>;
+  toggleTrigger: (id: string, enabled: boolean) => Promise<void>;
+  deleteTrigger: (id: string) => Promise<void>;
+
+  runWorkflow: (
+    workflow: Workflow,
+    initialVars?: Record<string, string>
+  ) => Promise<void>;
   pauseRun: () => void;
   resumeRun: () => void;
   cancelRun: () => void;
@@ -37,6 +48,7 @@ interface WorkflowsStoreState {
 export const useWorkflowsStore = create<WorkflowsStoreState>((set, get) => ({
   workflows: [],
   runs: [],
+  triggers: [],
   liveRun: null,
 
   async loadWorkflows() {
@@ -47,6 +59,11 @@ export const useWorkflowsStore = create<WorkflowsStoreState>((set, get) => ({
   async loadRuns(workflowId) {
     const runs = await api.listWorkflowRuns(workflowId, 60);
     set({ runs });
+  },
+
+  async loadTriggers() {
+    const triggers = await api.listWorkflowTriggers();
+    set({ triggers });
   },
 
   async createWorkflow(input) {
@@ -81,7 +98,26 @@ export const useWorkflowsStore = create<WorkflowsStoreState>((set, get) => ({
     ]);
   },
 
-  async runWorkflow(workflow) {
+  async createTrigger(input) {
+    const created = await api.createWorkflowTrigger(input);
+    await Promise.all([
+      get().loadTriggers(),
+      useAppStore.getState().refreshActivity(),
+    ]);
+    return created;
+  },
+
+  async toggleTrigger(id, enabled) {
+    await api.toggleWorkflowTrigger(id, enabled);
+    await get().loadTriggers();
+  },
+
+  async deleteTrigger(id) {
+    await api.deleteWorkflowTrigger(id);
+    await get().loadTriggers();
+  },
+
+  async runWorkflow(workflow, initialVars) {
     if (activeController && get().liveRun?.running) {
       return;
     }
@@ -97,7 +133,7 @@ export const useWorkflowsStore = create<WorkflowsStoreState>((set, get) => ({
       },
     });
     activeController = controller;
-    await controller.run(workflow);
+    await controller.run(workflow, initialVars);
   },
 
   pauseRun() {

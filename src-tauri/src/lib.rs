@@ -97,6 +97,22 @@ pub fn run() {
             commands::phase6::remove_imported_module,
             commands::phase6::export_module_zip,
             commands::phase6::create_custom_module_template,
+            commands::phase7::list_workflow_triggers,
+            commands::phase7::create_workflow_trigger,
+            commands::phase7::toggle_workflow_trigger,
+            commands::phase7::delete_workflow_trigger,
+            commands::phase7::mark_trigger_fired,
+            commands::phase7::poll_directory_changes,
+            commands::phase7::list_local_ollama_models,
+            commands::phase7::list_agent_profiles,
+            commands::phase7::create_agent_profile,
+            commands::phase7::set_active_agent_profile,
+            commands::phase7::delete_agent_profile,
+            commands::phase7::list_mcp_servers,
+            commands::phase7::create_mcp_server,
+            commands::phase7::toggle_mcp_server,
+            commands::phase7::delete_mcp_server,
+            commands::phase7::probe_mcp_server,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -108,6 +124,7 @@ mod tests {
     use super::commands::phase4::*;
     use super::commands::phase5::*;
     use super::commands::phase6::*;
+    use super::commands::phase7::*;
     use super::commands::*;
     use super::db::Database;
     use super::models::*;
@@ -454,5 +471,52 @@ mod tests {
         assert!(list_imported_modules_inner(&conn).unwrap().is_empty());
 
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn phase7_triggers_profiles_and_mcp_persist() {
+        let db = Database::open_in_memory().expect("open db");
+        let conn = db.conn.lock().unwrap();
+
+        let profiles = list_agent_profiles_inner(&conn).expect("list profiles");
+        assert_eq!(profiles.len(), 3);
+
+        let custom = create_agent_profile_inner(
+            &conn,
+            CreateAgentProfileInput {
+                name: "VFX Helper".to_string(),
+                description: "GameVFXDB pipeline assistant".to_string(),
+                system_prompt: "Help organize VFX assets.".to_string(),
+                allowed_tools: vec!["search_files".to_string()],
+            },
+        )
+        .expect("create profile");
+        let switched = set_active_agent_profile_inner(&conn, &custom.id).expect("switch profile");
+        assert!(switched.iter().any(|p| p.id == custom.id && p.is_active));
+
+        let trg = create_workflow_trigger_inner(
+            &conn,
+            CreateTriggerInput {
+                workflow_id: "wf-demo".to_string(),
+                name: "Every 30m".to_string(),
+                kind: "interval".to_string(),
+                config: serde_json::json!({ "intervalMinutes": 30 }),
+                enabled: true,
+            },
+        )
+        .expect("create trigger");
+        assert_eq!(list_workflow_triggers_inner(&conn).unwrap().len(), 1);
+        assert_eq!(trg.kind, "interval");
+
+        let mcp = create_mcp_server_inner(
+            &conn,
+            CreateMcpServerInput {
+                name: "Local MCP".to_string(),
+                endpoint_url: "http://localhost:3333/mcp".to_string(),
+            },
+        )
+        .expect("create mcp");
+        assert_eq!(list_mcp_servers_inner(&conn).unwrap().len(), 1);
+        assert_eq!(mcp.name, "Local MCP");
     }
 }

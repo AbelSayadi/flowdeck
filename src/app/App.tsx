@@ -14,6 +14,7 @@ import { WorkspacesPage } from "@/pages/WorkspacesPage";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
 import { useWorkflowsStore } from "@/stores/useWorkflowsStore";
+import { useTriggerScheduler } from "@/workflows/useTriggerScheduler";
 
 registerBuiltInModules();
 
@@ -23,11 +24,19 @@ export function App() {
   const bootstrap = useAppStore((s) => s.bootstrap);
   const loadModules = useModulesStore((s) => s.loadModules);
   const loadWorkflows = useWorkflowsStore((s) => s.loadWorkflows);
+  const loadTriggers = useWorkflowsStore((s) => s.loadTriggers);
   const activeModuleId = useModulesStore((s) => s.activeModuleId);
 
+  useTriggerScheduler();
+
   useEffect(() => {
-    void Promise.all([bootstrap(), loadModules(), loadWorkflows()]);
-  }, [bootstrap, loadModules, loadWorkflows]);
+    void Promise.all([
+      bootstrap(),
+      loadModules(),
+      loadWorkflows(),
+      loadTriggers(),
+    ]);
+  }, [bootstrap, loadModules, loadWorkflows, loadTriggers]);
 
   if (!initialized) {
     return (

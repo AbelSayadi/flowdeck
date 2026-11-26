@@ -3,16 +3,22 @@ import { buildToolsPrompt, getAiTool } from "@/ai/toolRegistry";
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import type {
+  AgentProfile,
   AiConversation,
   AiMessage,
   AiProviderView,
   AiTaskEntry,
   AiToolCall,
+  CreateAgentProfileInput,
+  CreateMcpServerInput,
+  McpServer,
   UpdateAiProviderInput,
 } from "@/types/core";
 
 interface AIStoreState {
   providers: AiProviderView[];
+  profiles: AgentProfile[];
+  mcpServers: McpServer[];
   conversations: AiConversation[];
   activeConversationId: string | null;
   messages: AiMessage[];
@@ -27,6 +33,17 @@ interface AIStoreState {
   setActiveProvider: (id: string) => Promise<void>;
   testProvider: (id: string) => Promise<string>;
 
+  loadProfiles: () => Promise<void>;
+  createProfile: (input: CreateAgentProfileInput) => Promise<void>;
+  setActiveProfile: (id: string) => Promise<void>;
+  deleteProfile: (id: string) => Promise<void>;
+
+  loadMcpServers: () => Promise<void>;
+  createMcpServer: (input: CreateMcpServerInput) => Promise<void>;
+  toggleMcpServer: (id: string, enabled: boolean) => Promise<void>;
+  deleteMcpServer: (id: string) => Promise<void>;
+  probeMcpServer: (id: string) => Promise<McpServer>;
+
   selectConversation: (id: string) => Promise<void>;
   createConversation: (title?: string) => Promise<AiConversation>;
   deleteConversation: (id: string) => Promise<void>;
@@ -40,6 +57,8 @@ interface AIStoreState {
 
 export const useAIStore = create<AIStoreState>((set, get) => ({
   providers: [],
+  profiles: [],
+  mcpServers: [],
   conversations: [],
   activeConversationId: null,
   messages: [],
@@ -49,11 +68,14 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
   turnToken: 0,
 
   async loadAll() {
-    const [providers, conversations, tasks] = await Promise.all([
-      api.listAiProviders(),
-      api.listAiConversations(),
-      api.listAiTasks(100),
-    ]);
+    const [providers, profiles, mcpServers, conversations, tasks] =
+      await Promise.all([
+        api.listAiProviders(),
+        api.listAgentProfiles(),
+        api.listMcpServers(),
+        api.listAiConversations(),
+        api.listAiTasks(100),
+      ]);
     const activeId =
       get().activeConversationId &&
       conversations.some((c) => c.id === get().activeConversationId)
@@ -62,6 +84,8 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
     const messages = activeId ? await api.listAiMessages(activeId) : [];
     set({
       providers,
+      profiles,
+      mcpServers,
       conversations,
       activeConversationId: activeId,
       messages,
@@ -86,6 +110,52 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
 
   async testProvider(id) {
     return api.testAiProvider(id);
+  },
+
+  async loadProfiles() {
+    const profiles = await api.listAgentProfiles();
+    set({ profiles });
+  },
+
+  async createProfile(input) {
+    await api.createAgentProfile(input);
+    await get().loadProfiles();
+  },
+
+  async setActiveProfile(id) {
+    const profiles = await api.setActiveAgentProfile(id);
+    set({ profiles });
+  },
+
+  async deleteProfile(id) {
+    await api.deleteAgentProfile(id);
+    await get().loadProfiles();
+  },
+
+  async loadMcpServers() {
+    const mcpServers = await api.listMcpServers();
+    set({ mcpServers });
+  },
+
+  async createMcpServer(input) {
+    await api.createMcpServer(input);
+    await get().loadMcpServers();
+  },
+
+  async toggleMcpServer(id, enabled) {
+    await api.toggleMcpServer(id, enabled);
+    await get().loadMcpServers();
+  },
+
+  async deleteMcpServer(id) {
+    await api.deleteMcpServer(id);
+    await get().loadMcpServers();
+  },
+
+  async probeMcpServer(id) {
+    const updated = await api.probeMcpServer(id);
+    await get().loadMcpServers();
+    return updated;
   },
 
   async selectConversation(id) {
@@ -146,9 +216,11 @@ export const useAIStore = create<AIStoreState>((set, get) => ({
           content: m.content,
         }));
 
+      const activeProfile = get().profiles.find((p) => p.isActive);
       const response = await api.aiOrchestratorTurn({
         history,
         toolsPrompt: buildToolsPrompt(),
+        profilePrompt: activeProfile?.systemPrompt ?? null,
       });
 
       if (get().turnToken !== myToken) return;

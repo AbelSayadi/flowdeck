@@ -20,7 +20,8 @@ import { AI_TOOL_REGISTRY, getAiTool } from "@/ai/toolRegistry";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import { Dialog } from "@/components/ui/Dialog";
+import { Input, Textarea } from "@/components/ui/Input";
 import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
 import { cn, formatRelativeDate } from "@/lib/cn";
 import { useAIStore } from "@/stores/useAIStore";
@@ -30,6 +31,7 @@ export function AIAssistantPage() {
   const setActivePage = useAppStore((s) => s.setActivePage);
 
   const providers = useAIStore((s) => s.providers);
+  const profiles = useAIStore((s) => s.profiles);
   const conversations = useAIStore((s) => s.conversations);
   const activeConversationId = useAIStore((s) => s.activeConversationId);
   const messages = useAIStore((s) => s.messages);
@@ -38,6 +40,8 @@ export function AIAssistantPage() {
   const error = useAIStore((s) => s.error);
 
   const loadAll = useAIStore((s) => s.loadAll);
+  const setActiveProfile = useAIStore((s) => s.setActiveProfile);
+  const createProfile = useAIStore((s) => s.createProfile);
   const selectConversation = useAIStore((s) => s.selectConversation);
   const createConversation = useAIStore((s) => s.createConversation);
   const deleteConversation = useAIStore((s) => s.deleteConversation);
@@ -49,12 +53,17 @@ export function AIAssistantPage() {
 
   const [tab, setTab] = useState<"chat" | "history">("chat");
   const [prompt, setPrompt] = useState("");
+  const [profileDialogOpen, setProfileDialogOpen] = useState(false);
+  const [profName, setProfName] = useState("");
+  const [profDesc, setProfDesc] = useState("");
+  const [profPrompt, setProfPrompt] = useState("");
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
   const activeProvider = providers.find((p) => p.isActive);
+  const activeProfile = profiles.find((p) => p.isActive);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -71,6 +80,30 @@ export function AIAssistantPage() {
         description="Optional orchestrator agent with structured task planning and explicit approval for FlowDeck tools."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {profiles.length > 0 && (
+              <div className="flex items-center gap-1">
+                <select
+                  aria-label="Select agent profile"
+                  value={activeProfile?.id ?? ""}
+                  onChange={(e) => void setActiveProfile(e.target.value)}
+                  className="h-8 rounded-lg border border-white/[0.10] bg-white/[0.06] px-2.5 text-xs text-zinc-100 focus:border-[var(--fd-accent-border)] focus:outline-none cursor-pointer"
+                >
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id} className="bg-zinc-900">
+                      Profile: {p.name}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setProfileDialogOpen(true)}
+                  title="New Agent Profile"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
             {activeProvider && (
               <Badge variant="accent">
                 {activeProvider.name} · {activeProvider.model}
@@ -428,6 +461,74 @@ export function AIAssistantPage() {
           ))}
         </Card>
       )}
+
+      <Dialog
+        open={profileDialogOpen}
+        onClose={() => setProfileDialogOpen(false)}
+        title="New Agent Profile"
+        description="Create a specialized instruction profile for FlowDeck's orchestrator."
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!profName.trim() || !profPrompt.trim()) return;
+            await createProfile({
+              name: profName,
+              description: profDesc,
+              systemPrompt: profPrompt,
+              allowedTools: [],
+            });
+            setProfName("");
+            setProfDesc("");
+            setProfPrompt("");
+            setProfileDialogOpen(false);
+          }}
+          className="space-y-3"
+        >
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-zinc-300">
+              Profile Name
+            </label>
+            <Input
+              value={profName}
+              onChange={(e) => setProfName(e.target.value)}
+              placeholder="e.g. GameVFXDB Producer"
+              autoFocus
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-zinc-300">
+              Short Description
+            </label>
+            <Input
+              value={profDesc}
+              onChange={(e) => setProfDesc(e.target.value)}
+              placeholder="Focuses on asset organization and checklists"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-zinc-300">
+              System Instructions
+            </label>
+            <Textarea
+              value={profPrompt}
+              onChange={(e) => setProfPrompt(e.target.value)}
+              placeholder="Always suggest concise steps and verify paths..."
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button
+              variant="secondary"
+              onClick={() => setProfileDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary">
+              Create Profile
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

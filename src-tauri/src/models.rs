@@ -510,6 +510,7 @@ pub struct AiHistoryMessage {
 pub struct AiOrchestratorInput {
     pub history: Vec<AiHistoryMessage>,
     pub tools_prompt: String,
+    pub profile_prompt: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -558,5 +559,68 @@ pub struct CreateModuleTemplateInput {
 pub struct TemplateCreationResult {
     pub module_dir: String,
     pub installed: Option<ImportedModuleRecord>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkflowTrigger {
+    pub id: String,
+    pub workflow_id: String,
+    pub name: String,
+    pub kind: String,
+    pub config: serde_json::Value,
+    pub enabled: bool,
+    pub last_fired_at: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateTriggerInput {
+    pub workflow_id: String,
+    pub name: String,
+    pub kind: String,
+    pub config: serde_json::Value,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentProfile {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub system_prompt: String,
+    pub allowed_tools: Vec<String>,
+    pub is_active: bool,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateAgentProfileInput {
+    pub name: String,
+    pub description: String,
+    pub system_prompt: String,
+    pub allowed_tools: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpServer {
+    pub id: String,
+    pub name: String,
+    pub endpoint_url: String,
+    pub enabled: bool,
+    pub last_status: String,
+    pub tools: Vec<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateMcpServerInput {
+    pub name: String,
+    pub endpoint_url: String,
 }
 

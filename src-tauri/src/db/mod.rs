@@ -504,5 +504,99 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to record migration 6: {e}"))?;
     }
 
+    let applied_v7: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 7)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 7: {e}"))?;
+
+    if !applied_v7 {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS workflow_triggers (
+                id TEXT PRIMARY KEY,
+                workflow_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                config_json TEXT NOT NULL DEFAULT '{}',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                last_fired_at TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS agent_profiles (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                system_prompt TEXT NOT NULL,
+                allowed_tools_json TEXT NOT NULL DEFAULT '[]',
+                is_active INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS mcp_servers (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                endpoint_url TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                last_status TEXT NOT NULL DEFAULT 'Not probed yet',
+                tools_json TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL
+            );",
+        )
+        .map_err(|e| format!("Failed to apply migration 7: {e}"))?;
+
+        let now = now_iso();
+        let profiles = [
+            (
+                "profile-general",
+                "General Orchestrator",
+                "Balanced personal assistant across all approved FlowDeck tools.",
+                "Be concise, practical, and action-oriented. Create clear step-by-step plans.",
+                "[]",
+                1,
+            ),
+            (
+                "profile-organizer",
+                "File & Workspace Organizer",
+                "Focused on finding local files, organizing notes, and keeping workspaces tidy.",
+                "Prioritize safe read-only discovery before proposing any desktop or note actions.",
+                "[\"search_files\",\"list_notes\",\"create_note\",\"open_target\"]",
+                0,
+            ),
+            (
+                "profile-developer",
+                "Developer & Workflow Architect",
+                "Focused on Ideas Vault tasks, repeatable workflows, and local diagnostics.",
+                "Think like a senior desktop engineer. Suggest clean workflows, dev tasks, and minimal steps.",
+                "[\"list_ideas\",\"create_idea\",\"list_workflows\",\"get_system_info\",\"create_note\"]",
+                0,
+            ),
+        ];
+
+        for (id, name, desc, prompt, tools, active) in profiles {
+            conn.execute(
+                "INSERT OR IGNORE INTO agent_profiles (id, name, description, system_prompt, allowed_tools_json, is_active, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![id, name, desc, prompt, tools, active, &now],
+            )
+            .map_err(|e| format!("Failed to seed agent profile {id}: {e}"))?;
+        }
+
+        log_activity(
+            conn,
+            "Applied database migration v7",
+            "system",
+            "Added workflow_triggers, agent_profiles, and mcp_servers tables.",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (7, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 7: {e}"))?;
+    }
+
     Ok(())
 }

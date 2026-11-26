@@ -11,7 +11,7 @@ export interface ActionFieldDef {
 export interface WorkflowActionDef {
   type: string;
   name: string;
-  category: "Desktop" | "Utility" | "Modules";
+  category: "Desktop" | "Utility" | "Logic" | "Modules";
   description: string;
   sensitive?: boolean;
   fields: ActionFieldDef[];
@@ -165,6 +165,75 @@ export const ACTION_REGISTRY: WorkflowActionDef[] = [
     ],
   },
   {
+    type: "set_var",
+    name: "Set Workflow Variable",
+    category: "Logic",
+    description: "Store a named variable accessible in later steps as {{name}}.",
+    fields: [
+      {
+        key: "name",
+        label: "Variable Name",
+        type: "text",
+        placeholder: "project",
+        required: true,
+        defaultValue: "my_var",
+      },
+      {
+        key: "value",
+        label: "Value",
+        type: "text",
+        placeholder: "FlowDeck or {{input}}",
+        defaultValue: "",
+      },
+    ],
+  },
+  {
+    type: "condition",
+    name: "Conditional Check",
+    category: "Logic",
+    description:
+      "Evaluate a variable condition; skip the next step or stop workflow when false.",
+    fields: [
+      {
+        key: "variable",
+        label: "Variable Name (without braces)",
+        type: "text",
+        placeholder: "input or trigger_file",
+        required: true,
+        defaultValue: "input",
+      },
+      {
+        key: "operator",
+        label: "Operator",
+        type: "select",
+        defaultValue: "not_empty",
+        options: [
+          { value: "not_empty", label: "Is not empty" },
+          { value: "equals", label: "Equals" },
+          { value: "not_equals", label: "Does not equal" },
+          { value: "contains", label: "Contains" },
+        ],
+      },
+      {
+        key: "value",
+        label: "Comparison Value",
+        type: "text",
+        placeholder: "Expected text (optional for not_empty)",
+        defaultValue: "",
+      },
+      {
+        key: "onFalse",
+        label: "When Condition Is False",
+        type: "select",
+        defaultValue: "skip_next",
+        options: [
+          { value: "skip_next", label: "Skip next step" },
+          { value: "stop", label: "Stop workflow cleanly" },
+        ],
+      },
+    ],
+  },
+  {
     type: "create_note",
     name: "Create Quick Note",
     category: "Modules",
@@ -230,14 +299,15 @@ export function getDefaultParamsForAction(
 
 export function interpolateTemplate(
   raw: string,
-  vars: { input: string }
+  vars: Record<string, string>
 ): string {
   const now = new Date();
-  return raw
-    .replaceAll("{{input}}", vars.input)
-    .replaceAll("{{date}}", now.toISOString().slice(0, 10))
-    .replaceAll(
-      "{{time}}",
-      now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    );
+  const builtIns: Record<string, string> = {
+    date: now.toISOString().slice(0, 10),
+    time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    ...vars,
+  };
+  return raw.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_, key: string) =>
+    key in builtIns ? builtIns[key] : `{{${key}}}`
+  );
 }

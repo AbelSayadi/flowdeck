@@ -461,3 +461,65 @@ export const TemplateCreationResultSchema = z.object({
 export type TemplateCreationResult = z.infer<
   typeof TemplateCreationResultSchema
 >;
+
+export const TriggerKindSchema = z.enum(["interval", "daily", "file_watch"]);
+export type TriggerKind = z.infer<typeof TriggerKindSchema>;
+
+export const WorkflowTriggerSchema = z.object({
+  id: z.string(),
+  workflowId: z.string(),
+  name: z.string(),
+  kind: TriggerKindSchema,
+  config: z.record(z.string(), z.unknown()),
+  enabled: z.boolean(),
+  lastFiredAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type WorkflowTrigger = z.infer<typeof WorkflowTriggerSchema>;
+
+export const CreateTriggerInputSchema = z.object({
+  workflowId: z.string().min(1),
+  name: z.string().trim().min(1).max(80),
+  kind: TriggerKindSchema,
+  config: z.record(z.string(), z.unknown()),
+  enabled: z.boolean().default(true),
+});
+export type CreateTriggerInput = z.infer<typeof CreateTriggerInputSchema>;
+
+export const AgentProfileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  systemPrompt: z.string(),
+  allowedTools: z.array(z.string()),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+});
+export type AgentProfile = z.infer<typeof AgentProfileSchema>;
+
+export const CreateAgentProfileInputSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  description: z.string().trim().default(""),
+  systemPrompt: z.string().trim().min(1),
+  allowedTools: z.array(z.string()).default([]),
+});
+export type CreateAgentProfileInput = z.infer<
+  typeof CreateAgentProfileInputSchema
+>;
+
+export const McpServerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  endpointUrl: z.string(),
+  enabled: z.boolean(),
+  lastStatus: z.string(),
+  tools: z.array(z.string()),
+  createdAt: z.string(),
+});
+export type McpServer = z.infer<typeof McpServerSchema>;
+
+export const CreateMcpServerInputSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  endpointUrl: z.string().trim().min(1),
+});
+export type CreateMcpServerInput = z.infer<typeof CreateMcpServerInputSchema>;

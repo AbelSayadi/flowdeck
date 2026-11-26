@@ -123,8 +123,8 @@ export class WorkflowExecutionController {
 
   private async executeStep(
     step: WorkflowStep,
-    vars: { input: string }
-  ): Promise<string> {
+    vars: Record<string, string>
+  ): Promise<{ message: string; branch?: "skip_next" | "stop" }> {
     const p = step.params;
     const str = (key: string) =>
       interpolateTemplate(String(p[key] ?? ""), vars).trim();
@@ -133,18 +133,18 @@ export class WorkflowExecutionController {
       case "open_app": {
         const target = str("target");
         await api.openTarget("app", target);
-        return `Launched app: ${target}`;
+        return { message: `Launched app: ${target}` };
       }
       case "open_path": {
         const kind = p.kind === "file" ? "file" : "folder";
         const target = str("target");
         await api.openTarget(kind, target);
-        return `Opened ${kind}: ${target}`;
+        return { message: `Opened ${kind}: ${target}` };
       }
       case "open_url": {
         const target = str("target");
         await api.openTarget("url", target);
-        return `Opened URL: ${target}`;
+        return { message: `Opened URL: ${target}` };
       }
       case "run_command": {
         const command = str("command");
@@ -155,14 +155,17 @@ export class WorkflowExecutionController {
             result.stderr || `Command exited with code ${result.exitCode}`
           );
         }
-        return result.stdout
-          ? `Exit 0: ${result.stdout.slice(0, 140)}`
-          : "Command completed (exit 0)";
+        vars.last_stdout = result.stdout;
+        return {
+          message: result.stdout
+            ? `Exit 0: ${result.stdout.slice(0, 140)}`
+            : "Command completed (exit 0)",
+        };
       }
       case "copy_text": {
         const text = interpolateTemplate(String(p.text ?? ""), vars);
         await navigator.clipboard.writeText(text);
-        return `Copied ${text.length} chars to clipboard`;
+        return { message: `Copied ${text.length} chars to clipboard` };
       }
       case "wait": {
         const secs = Math.max(0, Math.min(300, Number(p.seconds ?? 1)));
@@ -170,13 +173,13 @@ export class WorkflowExecutionController {
         if (this.cancelled) {
           throw new Error("Cancelled during wait");
         }
-        return `Waited ${secs}s`;
+        return { message: `Waited ${secs}s` };
       }
       case "notify": {
         const msg = str("message") || step.label;
         this.state.lastNotice = msg;
         this.emit();
-        return msg;
+        return { message: msg };
       }
       case "ask_input": {
         const prompt = str("prompt") || "Enter value:";
@@ -185,7 +188,38 @@ export class WorkflowExecutionController {
           throw new Error("Cancelled while waiting for input");
         }
         vars.input = answer;
-        return `Received input (${answer.length} chars)`;
+        return { message: `Received input (${answer.length} chars)` };
+      }
+      case "set_var": {
+        const name = String(p.name ?? "")
+          .trim()
+          .replace(/[^a-zA-Z0-9_]/g, "");
+        if (!name) throw new Error("Variable name cannot be empty");
+        const val = interpolateTemplate(String(p.value ?? ""), vars);
+        vars[name] = val;
+        return { message: `Set {{${name}}} = "${val}"` };
+      }
+      case "condition": {
+        const varName = String(p.variable ?? "").trim();
+        const actual = vars[varName] ?? "";
+        const expected = interpolateTemplate(String(p.value ?? ""), vars);
+        const op = String(p.operator ?? "not_empty");
+        const passed =
+          op === "equals"
+            ? actual === expected
+            : op === "not_equals"
+              ? actual !== expected
+              : op === "contains"
+                ? actual.toLowerCase().includes(expected.toLowerCase())
+                : actual.trim().length > 0;
+        if (passed) {
+          return { message: `Condition passed (${varName} ${op})` };
+        }
+        const onFalse = p.onFalse === "stop" ? "stop" : "skip_next";
+        return {
+          message: `Condition false (${varName} ${op}) -> ${onFalse}`,
+          branch: onFalse,
+        };
       }
       case "create_note": {
         const title = str("title") || "Workflow Note";
@@ -199,26 +233,30 @@ export class WorkflowExecutionController {
           pinned: false,
           linkedIdeaId: null,
         });
-        return `Created Quick Note: "${title}"`;
+        return { message: `Created Quick Note: "${title}"` };
       }
       case "open_module": {
         const moduleId = String(p.moduleId ?? "builtin.quick-notes");
         await useModulesStore.getState().openModule(moduleId);
-        return `Opened module: ${moduleId}`;
+        return { message: `Opened module: ${moduleId}` };
       }
       default:
         throw new Error(`Unsupported action type: ${step.actionType}`);
     }
   }
 
-  async run(workflow: Workflow): Promise<void> {
+  async run(
+    workflow: Workflow,
+    initialVars?: Record<string, string>
+  ): Promise<void> {
     const startedAt = new Date().toISOString();
     const startMs = Date.now();
     const logs: WorkflowStepLog[] = [];
-    const vars = { input: "" };
+    const vars: Record<string, string> = { input: "", ...(initialVars ?? {}) };
 
     let finalStatus: "completed" | "failed" | "cancelled" = "completed";
     let finalError: string | null = null;
+    let skipNext = false;
 
     this.emit();
 
@@ -240,25 +278,58 @@ export class WorkflowExecutionController {
         continue;
       }
 
+      if (skipNext) {
+        skipNext = false;
+        this.state.stepStatuses[step.id] = "skipped";
+        this.state.stepMessages[step.id] = "Skipped by condition";
+        logs.push({
+          stepId: step.id,
+          label: step.label,
+          actionType: step.actionType,
+          status: "skipped",
+          message: "Skipped by condition",
+          durationMs: 0,
+        });
+        this.emit();
+        continue;
+      }
+
       this.state.currentStepIndex = idx;
       this.state.stepStatuses[step.id] = "running";
       this.emit();
 
       const stepStart = Date.now();
       try {
-        const message = await this.executeStep(step, vars);
+        const res = await this.executeStep(step, vars);
         const durationMs = Date.now() - stepStart;
         this.state.stepStatuses[step.id] = "completed";
-        this.state.stepMessages[step.id] = message;
+        this.state.stepMessages[step.id] = res.message;
         logs.push({
           stepId: step.id,
           label: step.label,
           actionType: step.actionType,
           status: "completed",
-          message,
+          message: res.message,
           durationMs,
         });
         this.emit();
+        if (res.branch === "skip_next") {
+          skipNext = true;
+        } else if (res.branch === "stop") {
+          for (let j = idx + 1; j < workflow.steps.length; j++) {
+            const rem = workflow.steps[j];
+            this.state.stepStatuses[rem.id] = "skipped";
+            logs.push({
+              stepId: rem.id,
+              label: rem.label,
+              actionType: rem.actionType,
+              status: "skipped",
+              message: "Stopped cleanly by condition",
+              durationMs: 0,
+            });
+          }
+          break;
+        }
       } catch (err) {
         const durationMs = Date.now() - stepStart;
         const msg = err instanceof Error ? err.message : String(err);

@@ -744,8 +744,16 @@ pub async fn ai_orchestrator_turn(
         get_active_provider_secret(&conn)?
     };
 
+    let profile_block = input
+        .profile_prompt
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|p| format!("\nActive Agent Profile Instructions:\n{p}\n"))
+        .unwrap_or_default();
+
     let system_prompt = format!(
-        "You are FlowDeck's personal desktop orchestrator agent. You help the user plan tasks and use approved FlowDeck tools.\n\
+        "You are FlowDeck's personal desktop orchestrator agent. You help the user plan tasks and use approved FlowDeck tools.{profile_block}\n\
 Always respond ONLY with valid JSON matching this exact schema:\n\
 {{\n\
   \"reply\": \"concise explanation for the user\",\n\

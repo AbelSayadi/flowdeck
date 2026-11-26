@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
+import { TriggersPanel } from "@/components/workflows/TriggersPanel";
 import { WorkflowEditorDialog } from "@/components/workflows/WorkflowEditorDialog";
 import { cn, formatRelativeDate } from "@/lib/cn";
 import { useAppStore } from "@/stores/useAppStore";
@@ -38,9 +39,11 @@ export function WorkflowsPage() {
 
   const workflows = useWorkflowsStore((s) => s.workflows);
   const runs = useWorkflowsStore((s) => s.runs);
+  const triggers = useWorkflowsStore((s) => s.triggers);
   const liveRun = useWorkflowsStore((s) => s.liveRun);
   const loadWorkflows = useWorkflowsStore((s) => s.loadWorkflows);
   const loadRuns = useWorkflowsStore((s) => s.loadRuns);
+  const loadTriggers = useWorkflowsStore((s) => s.loadTriggers);
   const createWorkflow = useWorkflowsStore((s) => s.createWorkflow);
   const updateWorkflow = useWorkflowsStore((s) => s.updateWorkflow);
   const duplicateWorkflow = useWorkflowsStore((s) => s.duplicateWorkflow);
@@ -52,7 +55,9 @@ export function WorkflowsPage() {
   const submitRunInput = useWorkflowsStore((s) => s.submitRunInput);
   const dismissLiveRun = useWorkflowsStore((s) => s.dismissLiveRun);
 
-  const [tab, setTab] = useState<"workflows" | "history">("workflows");
+  const [tab, setTab] = useState<"workflows" | "triggers" | "history">(
+    "workflows"
+  );
   const [search, setSearch] = useState("");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Workflow | null>(null);
@@ -63,8 +68,8 @@ export function WorkflowsPage() {
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null);
 
   useEffect(() => {
-    void Promise.all([loadWorkflows(), loadRuns()]);
-  }, [loadWorkflows, loadRuns]);
+    void Promise.all([loadWorkflows(), loadRuns(), loadTriggers()]);
+  }, [loadWorkflows, loadRuns, loadTriggers]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -151,6 +156,18 @@ export function WorkflowsPage() {
                 )}
               >
                 Workflows ({workflows.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("triggers")}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                  tab === "triggers"
+                    ? "bg-white/[0.12] text-zinc-50"
+                    : "text-zinc-400 hover:text-zinc-200"
+                )}
+              >
+                Triggers ({triggers.length})
               </button>
               <button
                 type="button"
@@ -462,6 +479,8 @@ export function WorkflowsPage() {
             </div>
           )}
         </>
+      ) : tab === "triggers" ? (
+        <TriggersPanel />
       ) : runs.length === 0 ? (
         <EmptyState
           icon={<History className="h-5 w-5" />}

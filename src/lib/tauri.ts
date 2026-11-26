@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 import {
   ActivityEntrySchema,
+  AgentProfileSchema,
   AiConversationSchema,
   AiMessageSchema,
   AiOrchestratorResponseSchema,
@@ -10,11 +11,14 @@ import {
   AppInfoSchema,
   AppSettingsSchema,
   CommandOutputSchema,
+  CreateAgentProfileInputSchema,
   CreateIdeaInputSchema,
   CreateLauncherItemInputSchema,
+  CreateMcpServerInputSchema,
   CreateModuleTemplateInputSchema,
   CreateNoteInputSchema,
   CreateSessionInputSchema,
+  CreateTriggerInputSchema,
   CreateWorkflowInputSchema,
   CreateWorkspaceInputSchema,
   DashboardWidgetConfigSchema,
@@ -24,6 +28,7 @@ import {
   ImportedModuleRecordSchema,
   LauncherItemSchema,
   LocalDataExportSchema,
+  McpServerSchema,
   ModuleInspectionResultSchema,
   ModuleStateSchema,
   NoteSchema,
@@ -41,8 +46,10 @@ import {
   UpdateWorkspaceInputSchema,
   WorkflowRunSchema,
   WorkflowSchema,
+  WorkflowTriggerSchema,
   WorkspaceSchema,
   type ActivityEntry,
+  type AgentProfile,
   type AiConversation,
   type AiMessage,
   type AiOrchestratorResponse,
@@ -52,11 +59,14 @@ import {
   type AppInfo,
   type AppSettings,
   type CommandOutput,
+  type CreateAgentProfileInput,
   type CreateIdeaInput,
   type CreateLauncherItemInput,
+  type CreateMcpServerInput,
   type CreateModuleTemplateInput,
   type CreateNoteInput,
   type CreateSessionInput,
+  type CreateTriggerInput,
   type CreateWorkflowInput,
   type CreateWorkspaceInput,
   type DashboardWidgetConfig,
@@ -67,6 +77,7 @@ import {
   type LauncherItem,
   type LauncherKind,
   type LocalDataExport,
+  type McpServer,
   type ModuleInspectionResult,
   type ModuleState,
   type Note,
@@ -84,6 +95,7 @@ import {
   type UpdateWorkspaceInput,
   type Workflow,
   type WorkflowRun,
+  type WorkflowTrigger,
   type Workspace,
 } from "@/types/core";
 
@@ -454,8 +466,15 @@ export const api = {
   async aiOrchestratorTurn(input: {
     history: { role: string; content: string }[];
     toolsPrompt: string;
+    profilePrompt?: string | null;
   }): Promise<AiOrchestratorResponse> {
-    const res = await invoke("ai_orchestrator_turn", { input });
+    const res = await invoke("ai_orchestrator_turn", {
+      input: {
+        history: input.history,
+        toolsPrompt: input.toolsPrompt,
+        profilePrompt: input.profilePrompt ?? null,
+      },
+    });
     return AiOrchestratorResponseSchema.parse(res);
   },
 
@@ -504,5 +523,95 @@ export const api = {
     const valid = CreateModuleTemplateInputSchema.parse(input);
     const res = await invoke("create_custom_module_template", { input: valid });
     return TemplateCreationResultSchema.parse(res);
+  },
+
+  async listWorkflowTriggers(): Promise<WorkflowTrigger[]> {
+    const res = await invoke("list_workflow_triggers");
+    return z.array(WorkflowTriggerSchema).parse(res);
+  },
+
+  async createWorkflowTrigger(
+    input: CreateTriggerInput
+  ): Promise<WorkflowTrigger> {
+    const valid = CreateTriggerInputSchema.parse(input);
+    const res = await invoke("create_workflow_trigger", { input: valid });
+    return WorkflowTriggerSchema.parse(res);
+  },
+
+  async toggleWorkflowTrigger(id: string, enabled: boolean): Promise<void> {
+    await invoke("toggle_workflow_trigger", { id, enabled });
+  },
+
+  async deleteWorkflowTrigger(id: string): Promise<void> {
+    await invoke("delete_workflow_trigger", { id });
+  },
+
+  async markTriggerFired(id: string): Promise<string> {
+    const res = await invoke("mark_trigger_fired", { id });
+    return z.string().parse(res);
+  },
+
+  async pollDirectoryChanges(
+    watchDir: string,
+    sinceIso: string,
+    extensionFilter?: string
+  ): Promise<string | null> {
+    const res = await invoke("poll_directory_changes", {
+      watchDir,
+      sinceIso,
+      extensionFilter: extensionFilter || null,
+    });
+    return z.string().nullable().parse(res);
+  },
+
+  async listLocalOllamaModels(baseUrl: string): Promise<string[]> {
+    const res = await invoke("list_local_ollama_models", { baseUrl });
+    return z.array(z.string()).parse(res);
+  },
+
+  async listAgentProfiles(): Promise<AgentProfile[]> {
+    const res = await invoke("list_agent_profiles");
+    return z.array(AgentProfileSchema).parse(res);
+  },
+
+  async createAgentProfile(
+    input: CreateAgentProfileInput
+  ): Promise<AgentProfile> {
+    const valid = CreateAgentProfileInputSchema.parse(input);
+    const res = await invoke("create_agent_profile", { input: valid });
+    return AgentProfileSchema.parse(res);
+  },
+
+  async setActiveAgentProfile(id: string): Promise<AgentProfile[]> {
+    const res = await invoke("set_active_agent_profile", { id });
+    return z.array(AgentProfileSchema).parse(res);
+  },
+
+  async deleteAgentProfile(id: string): Promise<void> {
+    await invoke("delete_agent_profile", { id });
+  },
+
+  async listMcpServers(): Promise<McpServer[]> {
+    const res = await invoke("list_mcp_servers");
+    return z.array(McpServerSchema).parse(res);
+  },
+
+  async createMcpServer(input: CreateMcpServerInput): Promise<McpServer> {
+    const valid = CreateMcpServerInputSchema.parse(input);
+    const res = await invoke("create_mcp_server", { input: valid });
+    return McpServerSchema.parse(res);
+  },
+
+  async toggleMcpServer(id: string, enabled: boolean): Promise<void> {
+    await invoke("toggle_mcp_server", { id, enabled });
+  },
+
+  async deleteMcpServer(id: string): Promise<void> {
+    await invoke("delete_mcp_server", { id });
+  },
+
+  async probeMcpServer(id: string): Promise<McpServer> {
+    const res = await invoke("probe_mcp_server", { id });
+    return McpServerSchema.parse(res);
   },
 };
