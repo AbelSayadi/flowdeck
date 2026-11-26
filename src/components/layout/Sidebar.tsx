@@ -28,11 +28,11 @@ export function Sidebar() {
   return (
     <aside
       className={cn(
-        "flex h-full shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950 transition-[width] duration-150",
+        "fd-glass-sidebar flex h-full shrink-0 flex-col border-r border-white/[0.08] transition-[width] duration-150",
         collapsed ? "w-15" : "w-56"
       )}
     >
-      <div className="flex h-12 items-center justify-between border-b border-zinc-800/80 px-3">
+      <div className="flex h-12 items-center justify-between border-b border-white/[0.08] px-3">
         <button
           type="button"
           onClick={() => {

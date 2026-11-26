@@ -144,3 +144,126 @@ export const SystemSnapshotSchema = z.object({
   capturedAt: z.string(),
 });
 export type SystemSnapshot = z.infer<typeof SystemSnapshotSchema>;
+
+export const LauncherKindSchema = z.enum(["app", "folder", "file", "url"]);
+export type LauncherKind = z.infer<typeof LauncherKindSchema>;
+
+export const LauncherItemSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  name: z.string(),
+  kind: LauncherKindSchema,
+  target: z.string(),
+  category: z.string(),
+  pinned: z.boolean(),
+  launchCount: z.number(),
+  lastLaunchedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type LauncherItem = z.infer<typeof LauncherItemSchema>;
+
+export const CreateLauncherItemInputSchema = z.object({
+  workspaceId: z.string().default("all"),
+  name: z.string().trim().min(1, "Name is required").max(80),
+  kind: LauncherKindSchema,
+  target: z.string().trim().min(1, "Target path or URL is required").max(1000),
+  category: z.string().trim().default("General"),
+  pinned: z.boolean().default(false),
+});
+export type CreateLauncherItemInput = z.infer<
+  typeof CreateLauncherItemInputSchema
+>;
+
+export const UpdateLauncherItemInputSchema =
+  CreateLauncherItemInputSchema.extend({
+    id: z.string().min(1),
+  });
+export type UpdateLauncherItemInput = z.infer<
+  typeof UpdateLauncherItemInputSchema
+>;
+
+export const NoteSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  title: z.string(),
+  content: z.string(),
+  tags: z.array(z.string()),
+  pinned: z.boolean(),
+  linkedIdeaId: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Note = z.infer<typeof NoteSchema>;
+
+export const CreateNoteInputSchema = z.object({
+  workspaceId: z.string(),
+  title: z.string().trim().min(1, "Title is required").max(140),
+  content: z.string().default(""),
+  tags: z.array(z.string()).default([]),
+  pinned: z.boolean().default(false),
+  linkedIdeaId: z.string().nullable().default(null),
+});
+export type CreateNoteInput = z.infer<typeof CreateNoteInputSchema>;
+
+export const UpdateNoteInputSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1, "Title is required").max(140),
+  content: z.string(),
+  tags: z.array(z.string()),
+  pinned: z.boolean(),
+  linkedIdeaId: z.string().nullable(),
+});
+export type UpdateNoteInput = z.infer<typeof UpdateNoteInputSchema>;
+
+export const FileSearchInputSchema = z.object({
+  rootDir: z.string().trim().min(1),
+  query: z.string().default(""),
+  extensions: z.array(z.string()).default([]),
+  maxResults: z.number().int().min(1).max(300).default(100),
+  ignoreCommonDirs: z.boolean().default(true),
+});
+export type FileSearchInput = z.infer<typeof FileSearchInputSchema>;
+
+export const FileSearchResultSchema = z.object({
+  name: z.string(),
+  path: z.string(),
+  parent: z.string(),
+  isDir: z.boolean(),
+  sizeBytes: z.number(),
+  modifiedAt: z.string().nullable(),
+});
+export type FileSearchResult = z.infer<typeof FileSearchResultSchema>;
+
+export const SessionTargetSchema = z.object({
+  label: z.string().trim().min(1),
+  kind: LauncherKindSchema,
+  target: z.string().trim().min(1),
+});
+export type SessionTarget = z.infer<typeof SessionTargetSchema>;
+
+export const SessionSnapshotSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  name: z.string(),
+  description: z.string(),
+  targets: z.array(SessionTargetSchema),
+  createdAt: z.string(),
+  lastRestoredAt: z.string().nullable(),
+});
+export type SessionSnapshot = z.infer<typeof SessionSnapshotSchema>;
+
+export const CreateSessionInputSchema = z.object({
+  workspaceId: z.string(),
+  name: z.string().trim().min(1, "Session name is required").max(80),
+  description: z.string().trim().max(240).default(""),
+  targets: z.array(SessionTargetSchema).min(1, "Add at least one target"),
+});
+export type CreateSessionInput = z.infer<typeof CreateSessionInputSchema>;
+
+export const UpdateSessionInputSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, "Session name is required").max(80),
+  description: z.string().trim().max(240).default(""),
+  targets: z.array(SessionTargetSchema).min(1, "Add at least one target"),
+});
+export type UpdateSessionInput = z.infer<typeof UpdateSessionInputSchema>;

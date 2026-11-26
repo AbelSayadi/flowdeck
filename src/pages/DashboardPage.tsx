@@ -8,14 +8,14 @@ import {
   Database,
   Eye,
   EyeOff,
-  FolderKanban,
+  FileSearch,
   History,
-  Lightbulb,
+  NotebookPen,
   Pause,
   Play,
+  Rocket,
   RotateCcw,
   Search,
-  Settings,
   SlidersHorizontal,
   Square,
 } from "lucide-react";
@@ -30,8 +30,10 @@ import {
 } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { cn, formatBytes, formatRelativeDate } from "@/lib/cn";
+import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
-import type { DashboardWidgetConfig } from "@/types/core";
+import { useModulesStore } from "@/stores/useModulesStore";
+import type { DashboardWidgetConfig, LauncherItem } from "@/types/core";
 
 const WIDGET_LABELS: Record<string, string> = {
   clock_focus: "Clock & Focus Timer",
@@ -134,8 +136,28 @@ export function DashboardPage() {
   const resetLayout = useAppStore((s) => s.resetLayout);
   const setActivePage = useAppStore((s) => s.setActivePage);
   const setCommandPaletteOpen = useAppStore((s) => s.setCommandPaletteOpen);
+  const openModule = useModulesStore((s) => s.openModule);
 
   const [customizing, setCustomizing] = useState(false);
+  const [pinnedShortcuts, setPinnedShortcuts] = useState<LauncherItem[]>([]);
+
+  useEffect(() => {
+    void api
+      .listLauncherItems()
+      .then((list) =>
+        setPinnedShortcuts(
+          list
+            .filter(
+              (i) =>
+                i.pinned &&
+                (i.workspaceId === "all" ||
+                  i.workspaceId === settings.activeWorkspaceId)
+            )
+            .slice(0, 4)
+        )
+      )
+      .catch(() => {});
+  }, [settings.activeWorkspaceId]);
 
   const activeWorkspace = workspaces.find(
     (w) => w.id === settings.activeWorkspaceId
@@ -169,39 +191,61 @@ export function DashboardPage() {
 
       case "quick_actions":
         return (
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant="secondary"
-              className="justify-start"
-              onClick={() => setActivePage("ideas-vault")}
-            >
-              <Lightbulb className="h-4 w-4 text-[var(--fd-accent)]" />
-              Ideas Vault
-            </Button>
-            <Button
-              variant="secondary"
-              className="justify-start"
-              onClick={() => setActivePage("workspaces")}
-            >
-              <FolderKanban className="h-4 w-4 text-zinc-400" />
-              Workspaces
-            </Button>
-            <Button
-              variant="secondary"
-              className="justify-start"
-              onClick={() => setCommandPaletteOpen(true)}
-            >
-              <Search className="h-4 w-4 text-zinc-400" />
-              Command Palette
-            </Button>
-            <Button
-              variant="secondary"
-              className="justify-start"
-              onClick={() => setActivePage("settings")}
-            >
-              <Settings className="h-4 w-4 text-zinc-400" />
-              Settings
-            </Button>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                className="justify-start"
+                onClick={() => void openModule("builtin.launcher")}
+              >
+                <Rocket className="h-4 w-4 text-[var(--fd-accent)]" />
+                App Launcher
+              </Button>
+              <Button
+                variant="secondary"
+                className="justify-start"
+                onClick={() => void openModule("builtin.quick-notes")}
+              >
+                <NotebookPen className="h-4 w-4 text-zinc-300" />
+                Quick Notes
+              </Button>
+              <Button
+                variant="secondary"
+                className="justify-start"
+                onClick={() => void openModule("builtin.file-search")}
+              >
+                <FileSearch className="h-4 w-4 text-zinc-300" />
+                File Search
+              </Button>
+              <Button
+                variant="secondary"
+                className="justify-start"
+                onClick={() => setCommandPaletteOpen(true)}
+              >
+                <Search className="h-4 w-4 text-zinc-300" />
+                Command Palette
+              </Button>
+            </div>
+            {pinnedShortcuts.length > 0 && (
+              <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Pinned Quick Launch
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {pinnedShortcuts.map((item) => (
+                    <Button
+                      key={item.id}
+                      size="sm"
+                      variant="primary"
+                      onClick={() => void api.launchItem(item.id)}
+                    >
+                      <Play className="h-3 w-3" />
+                      {item.name}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         );
 

@@ -1,4 +1,8 @@
+import { fileSearchModule } from "@/modules/builtin/file-search";
+import { launcherModule } from "@/modules/builtin/launcher";
+import { quickNotesModule } from "@/modules/builtin/quick-notes";
 import { scratchpadModule } from "@/modules/builtin/scratchpad";
+import { sessionSnapshotModule } from "@/modules/builtin/session-snapshot";
 import { systemInfoModule } from "@/modules/builtin/system-snapshot";
 import { textToolsModule } from "@/modules/builtin/text-tools";
 import { moduleRegistry } from "@/modules/registry";
@@ -7,6 +11,10 @@ let registered = false;
 
 export function registerBuiltInModules(): void {
   if (registered) return;
+  moduleRegistry.register(launcherModule);
+  moduleRegistry.register(quickNotesModule);
+  moduleRegistry.register(fileSearchModule);
+  moduleRegistry.register(sessionSnapshotModule);
   moduleRegistry.register(scratchpadModule);
   moduleRegistry.register(textToolsModule);
   moduleRegistry.register(systemInfoModule);

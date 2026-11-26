@@ -1,7 +1,11 @@
 import {
   Cpu,
+  FileSearch,
   Folder,
+  Layers,
+  NotebookPen,
   Puzzle,
+  Rocket,
   StickyNote,
   Terminal,
   Type,
@@ -16,6 +20,10 @@ const ICON_MAP: Record<ModuleIconName, LucideIcon> = {
   puzzle: Puzzle,
   terminal: Terminal,
   folder: Folder,
+  rocket: Rocket,
+  notebook: NotebookPen,
+  "file-search": FileSearch,
+  layers: Layers,
 };
 
 export function getModuleIcon(name: ModuleIconName): LucideIcon {

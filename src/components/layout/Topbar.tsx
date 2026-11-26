@@ -17,10 +17,10 @@ export function Topbar() {
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-zinc-800/80 bg-zinc-950/90 px-4">
+    <header className="fd-glass-topbar flex h-12 shrink-0 items-center justify-between gap-4 border-b border-white/[0.08] px-4">
       <div className="flex items-center gap-2">
-        <FolderKanban className="h-3.5 w-3.5 text-zinc-500" />
-        <span className="text-xs text-zinc-500">Workspace</span>
+        <FolderKanban className="h-3.5 w-3.5 text-zinc-400" />
+        <span className="text-xs text-zinc-400">Workspace</span>
         <div className="relative flex items-center">
           <span
             className={`pointer-events-none absolute left-2.5 h-2 w-2 rounded-full ${
@@ -31,10 +31,10 @@ export function Topbar() {
             aria-label="Select workspace"
             value={activeWorkspaceId}
             onChange={(e) => void switchWorkspace(e.target.value)}
-            className="h-7 rounded-md border border-zinc-800 bg-zinc-900 pl-6 pr-7 text-xs font-medium text-zinc-100 transition-colors hover:border-zinc-700 focus:border-[var(--fd-accent-border)] focus:outline-none cursor-pointer"
+            className="h-7 rounded-lg border border-white/[0.10] bg-white/[0.06] pl-6 pr-7 text-xs font-medium text-zinc-100 backdrop-blur-md transition-colors hover:border-white/[0.18] focus:border-[var(--fd-accent-border)] focus:outline-none cursor-pointer"
           >
             {workspaces.map((ws) => (
-              <option key={ws.id} value={ws.id}>
+              <option key={ws.id} value={ws.id} className="bg-zinc-900 text-zinc-100">
                 {ws.name}
               </option>
             ))}
@@ -45,7 +45,7 @@ export function Topbar() {
       <button
         type="button"
         onClick={() => setCommandPaletteOpen(true)}
-        className="flex h-8 w-64 items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 text-xs text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200 cursor-pointer"
+        className="flex h-8 w-64 items-center justify-between rounded-xl border border-white/[0.09] bg-white/[0.05] px-3 text-xs text-zinc-300 backdrop-blur-md transition-colors hover:border-white/[0.16] hover:bg-white/[0.09] hover:text-zinc-100 cursor-pointer"
       >
         <span className="flex items-center gap-2">
           <Search className="h-3.5 w-3.5 text-zinc-500" />

@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-zinc-800/80 bg-zinc-900/70 transition-colors",
+        "fd-glass-card rounded-2xl transition-colors",
         className
       )}
       {...props}
@@ -20,7 +20,7 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 border-b border-zinc-800/70 px-4 py-3",
+        "flex items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3",
         className
       )}
       {...props}

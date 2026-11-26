@@ -185,3 +185,136 @@ pub struct SystemSnapshot {
     pub captured_at: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LauncherItem {
+    pub id: String,
+    pub workspace_id: String,
+    pub name: String,
+    pub kind: String,
+    pub target: String,
+    pub category: String,
+    pub pinned: bool,
+    pub launch_count: i64,
+    pub last_launched_at: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateLauncherItemInput {
+    pub workspace_id: String,
+    pub name: String,
+    pub kind: String,
+    pub target: String,
+    pub category: String,
+    pub pinned: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateLauncherItemInput {
+    pub id: String,
+    pub workspace_id: String,
+    pub name: String,
+    pub kind: String,
+    pub target: String,
+    pub category: String,
+    pub pinned: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    pub id: String,
+    pub workspace_id: String,
+    pub title: String,
+    pub content: String,
+    pub tags: Vec<String>,
+    pub pinned: bool,
+    pub linked_idea_id: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateNoteInput {
+    pub workspace_id: String,
+    pub title: String,
+    pub content: String,
+    pub tags: Vec<String>,
+    pub pinned: bool,
+    pub linked_idea_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateNoteInput {
+    pub id: String,
+    pub title: String,
+    pub content: String,
+    pub tags: Vec<String>,
+    pub pinned: bool,
+    pub linked_idea_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileSearchInput {
+    pub root_dir: String,
+    pub query: String,
+    pub extensions: Vec<String>,
+    pub max_results: usize,
+    pub ignore_common_dirs: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileSearchResult {
+    pub name: String,
+    pub path: String,
+    pub parent: String,
+    pub is_dir: bool,
+    pub size_bytes: u64,
+    pub modified_at: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionTarget {
+    pub label: String,
+    pub kind: String,
+    pub target: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSnapshot {
+    pub id: String,
+    pub workspace_id: String,
+    pub name: String,
+    pub description: String,
+    pub targets: Vec<SessionTarget>,
+    pub created_at: String,
+    pub last_restored_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateSessionInput {
+    pub workspace_id: String,
+    pub name: String,
+    pub description: String,
+    pub targets: Vec<SessionTarget>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateSessionInput {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub targets: Vec<SessionTarget>,
+}
+

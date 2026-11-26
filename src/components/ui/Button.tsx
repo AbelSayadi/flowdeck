@@ -11,13 +11,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "border border-[var(--fd-accent-border)] bg-[var(--fd-accent-soft)] text-zinc-50 hover:brightness-115",
+    "border border-[var(--fd-accent-border)] bg-[var(--fd-accent-soft)] text-zinc-50 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] hover:brightness-115",
   secondary:
-    "border border-zinc-800 bg-zinc-900 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800/80",
+    "border border-white/[0.10] bg-white/[0.06] text-zinc-100 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-white/[0.16] hover:bg-white/[0.10]",
   ghost:
-    "border border-transparent bg-transparent text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100",
+    "border border-transparent bg-transparent text-zinc-300/80 hover:bg-white/[0.07] hover:text-zinc-50",
   danger:
-    "border border-red-500/30 bg-red-500/10 text-red-300 hover:border-red-500/50 hover:bg-red-500/20",
+    "border border-red-400/30 bg-red-500/15 text-red-200 backdrop-blur-md hover:border-red-400/50 hover:bg-red-500/25",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

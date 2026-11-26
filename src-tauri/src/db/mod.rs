@@ -236,5 +236,70 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to record migration 2: {e}"))?;
     }
 
+    let applied_v3: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 3)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 3: {e}"))?;
+
+    if !applied_v3 {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS launcher_items (
+                id TEXT PRIMARY KEY,
+                workspace_id TEXT NOT NULL DEFAULT 'all',
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                target TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'General',
+                pinned INTEGER NOT NULL DEFAULT 0,
+                launch_count INTEGER NOT NULL DEFAULT 0,
+                last_launched_at TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS notes (
+                id TEXT PRIMARY KEY,
+                workspace_id TEXT NOT NULL DEFAULT 'ws-personal',
+                title TEXT NOT NULL,
+                content TEXT NOT NULL DEFAULT '',
+                tags_json TEXT NOT NULL DEFAULT '[]',
+                pinned INTEGER NOT NULL DEFAULT 0,
+                linked_idea_id TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS session_snapshots (
+                id TEXT PRIMARY KEY,
+                workspace_id TEXT NOT NULL DEFAULT 'ws-personal',
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                targets_json TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL,
+                last_restored_at TEXT
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_launcher_pinned ON launcher_items(pinned DESC, launch_count DESC);
+            CREATE INDEX IF NOT EXISTS idx_notes_updated ON notes(pinned DESC, updated_at DESC);",
+        )
+        .map_err(|e| format!("Failed to apply migration 3: {e}"))?;
+
+        let now = now_iso();
+        log_activity(
+            conn,
+            "Applied database migration v3",
+            "system",
+            "Added launcher_items, notes, and session_snapshots tables.",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (3, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 3: {e}"))?;
+    }
+
     Ok(())
 }

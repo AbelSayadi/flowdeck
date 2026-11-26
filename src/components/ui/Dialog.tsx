@@ -30,16 +30,16 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-lg rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl"
+        className="fd-glass-dialog w-full max-w-lg rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-zinc-800/80 px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-zinc-100">{title}</h2>
             {description && (

@@ -5,28 +5,51 @@ import {
   AppInfoSchema,
   AppSettingsSchema,
   CreateIdeaInputSchema,
+  CreateLauncherItemInputSchema,
+  CreateNoteInputSchema,
+  CreateSessionInputSchema,
   CreateWorkspaceInputSchema,
   DashboardWidgetConfigSchema,
+  FileSearchInputSchema,
+  FileSearchResultSchema,
   IdeaSchema,
+  LauncherItemSchema,
   LocalDataExportSchema,
   ModuleStateSchema,
+  NoteSchema,
+  SessionSnapshotSchema,
   StorageInfoSchema,
   SystemSnapshotSchema,
   UpdateIdeaInputSchema,
+  UpdateLauncherItemInputSchema,
+  UpdateNoteInputSchema,
+  UpdateSessionInputSchema,
   UpdateWorkspaceInputSchema,
   WorkspaceSchema,
   type ActivityEntry,
   type AppInfo,
   type AppSettings,
   type CreateIdeaInput,
+  type CreateLauncherItemInput,
+  type CreateNoteInput,
+  type CreateSessionInput,
   type CreateWorkspaceInput,
   type DashboardWidgetConfig,
+  type FileSearchInput,
+  type FileSearchResult,
   type Idea,
+  type LauncherItem,
+  type LauncherKind,
   type LocalDataExport,
   type ModuleState,
+  type Note,
+  type SessionSnapshot,
   type StorageInfo,
   type SystemSnapshot,
   type UpdateIdeaInput,
+  type UpdateLauncherItemInput,
+  type UpdateNoteInput,
+  type UpdateSessionInput,
   type UpdateWorkspaceInput,
   type Workspace,
 } from "@/types/core";
@@ -165,5 +188,101 @@ export const api = {
   async getSystemSnapshot(): Promise<SystemSnapshot> {
     const res = await invoke("get_system_snapshot");
     return SystemSnapshotSchema.parse(res);
+  },
+
+  async getUserHomeDir(): Promise<string> {
+    const res = await invoke("get_user_home_dir");
+    return z.string().parse(res);
+  },
+
+  async listLauncherItems(): Promise<LauncherItem[]> {
+    const res = await invoke("list_launcher_items");
+    return z.array(LauncherItemSchema).parse(res);
+  },
+
+  async createLauncherItem(
+    input: CreateLauncherItemInput
+  ): Promise<LauncherItem> {
+    const valid = CreateLauncherItemInputSchema.parse(input);
+    const res = await invoke("create_launcher_item", { input: valid });
+    return LauncherItemSchema.parse(res);
+  },
+
+  async updateLauncherItem(
+    input: UpdateLauncherItemInput
+  ): Promise<LauncherItem> {
+    const valid = UpdateLauncherItemInputSchema.parse(input);
+    const res = await invoke("update_launcher_item", { input: valid });
+    return LauncherItemSchema.parse(res);
+  },
+
+  async deleteLauncherItem(id: string): Promise<void> {
+    await invoke("delete_launcher_item", { id });
+  },
+
+  async launchItem(id: string): Promise<LauncherItem> {
+    const res = await invoke("launch_item", { id });
+    return LauncherItemSchema.parse(res);
+  },
+
+  async openTarget(kind: LauncherKind, target: string): Promise<void> {
+    await invoke("open_target", { kind, target });
+  },
+
+  async revealInExplorer(path: string): Promise<void> {
+    await invoke("reveal_in_explorer", { path });
+  },
+
+  async listNotes(): Promise<Note[]> {
+    const res = await invoke("list_notes");
+    return z.array(NoteSchema).parse(res);
+  },
+
+  async createNote(input: CreateNoteInput): Promise<Note> {
+    const valid = CreateNoteInputSchema.parse(input);
+    const res = await invoke("create_note", { input: valid });
+    return NoteSchema.parse(res);
+  },
+
+  async updateNote(input: UpdateNoteInput): Promise<Note> {
+    const valid = UpdateNoteInputSchema.parse(input);
+    const res = await invoke("update_note", { input: valid });
+    return NoteSchema.parse(res);
+  },
+
+  async deleteNote(id: string): Promise<void> {
+    await invoke("delete_note", { id });
+  },
+
+  async searchFiles(input: FileSearchInput): Promise<FileSearchResult[]> {
+    const valid = FileSearchInputSchema.parse(input);
+    const res = await invoke("search_files", { input: valid });
+    return z.array(FileSearchResultSchema).parse(res);
+  },
+
+  async listSessions(): Promise<SessionSnapshot[]> {
+    const res = await invoke("list_sessions");
+    return z.array(SessionSnapshotSchema).parse(res);
+  },
+
+  async createSession(input: CreateSessionInput): Promise<SessionSnapshot> {
+    const valid = CreateSessionInputSchema.parse(input);
+    const res = await invoke("create_session", { input: valid });
+    return SessionSnapshotSchema.parse(res);
+  },
+
+  async updateSession(input: UpdateSessionInput): Promise<SessionSnapshot> {
+    const valid = UpdateSessionInputSchema.parse(input);
+    const res = await invoke("update_session", { input: valid });
+    return SessionSnapshotSchema.parse(res);
+  },
+
+  async deleteSession(id: string): Promise<void> {
+    await invoke("delete_session", { id });
+  },
+
+  async restoreSession(id: string): Promise<string[]> {
+    const res = await invoke("restore_session", { id });
+    return z.array(z.string()).parse(res);
   },
 };

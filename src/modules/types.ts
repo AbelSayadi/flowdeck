@@ -69,6 +69,10 @@ export const ModuleIconNameSchema = z.enum([
   "puzzle",
   "terminal",
   "folder",
+  "rocket",
+  "notebook",
+  "file-search",
+  "layers",
 ]);
 export type ModuleIconName = z.infer<typeof ModuleIconNameSchema>;
 

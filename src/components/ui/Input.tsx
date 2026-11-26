@@ -6,7 +6,7 @@ import type {
 import { cn } from "@/lib/cn";
 
 const fieldBase =
-  "w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors focus:border-[var(--fd-accent-border)] focus:outline-none focus:ring-1 focus:ring-[var(--fd-accent)] disabled:opacity-50";
+  "w-full rounded-xl border border-white/[0.09] bg-black/30 px-3 py-2 text-sm text-zinc-100 backdrop-blur-md placeholder:text-zinc-500 transition-colors focus:border-[var(--fd-accent-border)] focus:bg-black/45 focus:outline-none focus:ring-1 focus:ring-[var(--fd-accent)] disabled:opacity-50";
 
 export function Input({
   className,

@@ -135,17 +135,17 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-[14vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-[14vh] backdrop-blur-sm"
       onClick={() => setOpen(false)}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl"
+        className="fd-glass-dialog w-full max-w-lg overflow-hidden rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-zinc-800 px-3.5 py-3">
+        <div className="flex items-center gap-2.5 border-b border-white/[0.08] px-3.5 py-3">
           <Search className="h-4 w-4 text-zinc-500" />
           <input
             ref={inputRef}

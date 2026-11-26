@@ -1,6 +1,7 @@
 import {
   CheckSquare,
   Lightbulb,
+  NotebookPen,
   Pencil,
   Plus,
   Search,
@@ -14,7 +15,9 @@ import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
 import { formatRelativeDate } from "@/lib/cn";
+import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
+import { useModulesStore } from "@/stores/useModulesStore";
 import type { Idea, IdeaStatus } from "@/types/core";
 
 const STATUS_OPTIONS: { value: IdeaStatus; label: string }[] = [
@@ -46,10 +49,12 @@ const STATUS_BADGE: Record<
 
 export function IdeasVaultPage() {
   const ideas = useAppStore((s) => s.ideas);
+  const activeWorkspaceId = useAppStore((s) => s.settings.activeWorkspaceId);
   const confirmDestructive = useAppStore((s) => s.settings.confirmDestructive);
   const createIdea = useAppStore((s) => s.createIdea);
   const updateIdea = useAppStore((s) => s.updateIdea);
   const deleteIdea = useAppStore((s) => s.deleteIdea);
+  const openModule = useModulesStore((s) => s.openModule);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -313,26 +318,48 @@ export function IdeasVaultPage() {
                       ))}
                     </select>
 
-                    <Button
-                      size="sm"
-                      variant={idea.isDevTask ? "primary" : "secondary"}
-                      onClick={() =>
-                        void updateIdea({
-                          id: idea.id,
-                          title: idea.title,
-                          description: idea.description,
-                          category: idea.category,
-                          status:
-                            !idea.isDevTask && idea.status === "idea"
-                              ? "planned"
-                              : idea.status,
-                          isDevTask: !idea.isDevTask,
-                        })
-                      }
-                    >
-                      <CheckSquare className="h-3.5 w-3.5" />
-                      {idea.isDevTask ? "Dev Task" : "Convert to Task"}
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={async () => {
+                          await api.createNote({
+                            workspaceId: activeWorkspaceId,
+                            title: idea.title,
+                            content: idea.description,
+                            tags: [idea.category.toLowerCase()],
+                            pinned: false,
+                            linkedIdeaId: idea.id,
+                          });
+                          await openModule("builtin.quick-notes");
+                        }}
+                        title="Create linked Quick Note"
+                      >
+                        <NotebookPen className="h-3.5 w-3.5" />
+                        Note
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant={idea.isDevTask ? "primary" : "secondary"}
+                        onClick={() =>
+                          void updateIdea({
+                            id: idea.id,
+                            title: idea.title,
+                            description: idea.description,
+                            category: idea.category,
+                            status:
+                              !idea.isDevTask && idea.status === "idea"
+                                ? "planned"
+                                : idea.status,
+                            isDevTask: !idea.isDevTask,
+                          })
+                        }
+                      >
+                        <CheckSquare className="h-3.5 w-3.5" />
+                        {idea.isDevTask ? "Dev Task" : "Convert to Task"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </CardContent>

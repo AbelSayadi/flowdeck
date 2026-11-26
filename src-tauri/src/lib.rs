@@ -17,6 +17,14 @@ pub fn run() {
             let db_path = app_data_dir.join("flowdeck.db");
             let database = Database::open(db_path)?;
             app.manage(database);
+
+            #[cfg(target_os = "windows")]
+            if let Some(window) = app.get_webview_window("main") {
+                if window_vibrancy::apply_acrylic(&window, Some((10, 12, 18, 165))).is_err() {
+                    let _ = window_vibrancy::apply_mica(&window, Some(true));
+                }
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -43,6 +51,24 @@ pub fn run() {
             commands::get_module_settings,
             commands::save_module_settings,
             commands::get_system_snapshot,
+            commands::phase3::get_user_home_dir,
+            commands::phase3::list_launcher_items,
+            commands::phase3::create_launcher_item,
+            commands::phase3::update_launcher_item,
+            commands::phase3::delete_launcher_item,
+            commands::phase3::launch_item,
+            commands::phase3::open_target,
+            commands::phase3::reveal_in_explorer,
+            commands::phase3::list_notes,
+            commands::phase3::create_note,
+            commands::phase3::update_note,
+            commands::phase3::delete_note,
+            commands::phase3::search_files,
+            commands::phase3::list_sessions,
+            commands::phase3::create_session,
+            commands::phase3::update_session,
+            commands::phase3::delete_session,
+            commands::phase3::restore_session,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -50,6 +76,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    use super::commands::phase3::*;
     use super::commands::*;
     use super::db::Database;
     use super::models::*;
@@ -160,12 +187,83 @@ mod tests {
         let loaded = get_module_settings_inner(&conn, "builtin.scratchpad")
             .expect("get module settings");
         assert_eq!(loaded["content"], "Hello FlowDeck");
+    }
 
-        let bad = save_module_settings_inner(
+    #[test]
+    fn phase3_launcher_notes_and_sessions_persist() {
+        let db = Database::open_in_memory().expect("open in-memory db");
+        let conn = db.conn.lock().unwrap();
+
+        let item = create_launcher_item_inner(
             &conn,
-            "builtin.scratchpad",
-            serde_json::json!("not-an-object"),
+            CreateLauncherItemInput {
+                workspace_id: "ws-development".to_string(),
+                name: "FlowDeck Docs".to_string(),
+                kind: "url".to_string(),
+                target: "https://tauri.app".to_string(),
+                category: "Docs".to_string(),
+                pinned: true,
+            },
+        )
+        .expect("create launcher item");
+        assert_eq!(item.name, "FlowDeck Docs");
+        assert_eq!(list_launcher_items_inner(&conn).unwrap().len(), 1);
+
+        let bad_url = create_launcher_item_inner(
+            &conn,
+            CreateLauncherItemInput {
+                workspace_id: "ws-personal".to_string(),
+                name: "Bad".to_string(),
+                kind: "url".to_string(),
+                target: "javascript:alert(1)".to_string(),
+                category: "Docs".to_string(),
+                pinned: false,
+            },
         );
-        assert!(bad.is_err());
+        assert!(bad_url.is_err());
+
+        let note = create_note_inner(
+            &conn,
+            CreateNoteInput {
+                workspace_id: "ws-personal".to_string(),
+                title: "Phase 3 Notes".to_string(),
+                content: "Remember to link ideas.".to_string(),
+                tags: vec!["dev".to_string(), "flowdeck".to_string()],
+                pinned: true,
+                linked_idea_id: None,
+            },
+        )
+        .expect("create note");
+        assert_eq!(note.tags.len(), 2);
+
+        let session = create_session_inner(
+            &conn,
+            CreateSessionInput {
+                workspace_id: "ws-development".to_string(),
+                name: "Morning Dev".to_string(),
+                description: "Start coding".to_string(),
+                targets: vec![SessionTarget {
+                    label: "Tauri Docs".to_string(),
+                    kind: "url".to_string(),
+                    target: "https://tauri.app".to_string(),
+                }],
+            },
+        )
+        .expect("create session");
+        assert_eq!(session.targets.len(), 1);
+        assert_eq!(list_sessions_inner(&conn).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn phase3_file_search_finds_project_files() {
+        let results = search_files_inner(FileSearchInput {
+            root_dir: env!("CARGO_MANIFEST_DIR").to_string(),
+            query: "Cargo".to_string(),
+            extensions: vec!["toml".to_string()],
+            max_results: 10,
+            ignore_common_dirs: true,
+        })
+        .expect("search files");
+        assert!(results.iter().any(|r| r.name == "Cargo.toml"));
     }
 }

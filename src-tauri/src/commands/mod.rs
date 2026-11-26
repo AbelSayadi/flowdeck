@@ -1,3 +1,5 @@
+pub mod phase3;
+
 use rusqlite::{params, Connection, OptionalExtension};
 use tauri::State;
 use uuid::Uuid;

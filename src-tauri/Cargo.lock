@@ -864,6 +864,8 @@ dependencies = [
  "tauri",
  "tauri-build",
  "uuid",
+ "walkdir",
+ "window-vibrancy",
 ]
 
 [[package]]

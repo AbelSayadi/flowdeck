@@ -37,6 +37,10 @@ export function ActivityPage() {
               className="h-8 w-36 text-xs"
             >
               <option value="all">All categories</option>
+              <option value="launcher">Launcher</option>
+              <option value="notes">Notes</option>
+              <option value="files">Files</option>
+              <option value="sessions">Sessions</option>
               <option value="modules">Modules</option>
               <option value="ideas">Ideas</option>
               <option value="workspace">Workspaces</option>
