@@ -4,10 +4,12 @@ import {
   ActivityEntrySchema,
   AppInfoSchema,
   AppSettingsSchema,
+  CommandOutputSchema,
   CreateIdeaInputSchema,
   CreateLauncherItemInputSchema,
   CreateNoteInputSchema,
   CreateSessionInputSchema,
+  CreateWorkflowInputSchema,
   CreateWorkspaceInputSchema,
   DashboardWidgetConfigSchema,
   FileSearchInputSchema,
@@ -17,6 +19,7 @@ import {
   LocalDataExportSchema,
   ModuleStateSchema,
   NoteSchema,
+  RecordWorkflowRunInputSchema,
   SessionSnapshotSchema,
   StorageInfoSchema,
   SystemSnapshotSchema,
@@ -24,15 +27,20 @@ import {
   UpdateLauncherItemInputSchema,
   UpdateNoteInputSchema,
   UpdateSessionInputSchema,
+  UpdateWorkflowInputSchema,
   UpdateWorkspaceInputSchema,
+  WorkflowRunSchema,
+  WorkflowSchema,
   WorkspaceSchema,
   type ActivityEntry,
   type AppInfo,
   type AppSettings,
+  type CommandOutput,
   type CreateIdeaInput,
   type CreateLauncherItemInput,
   type CreateNoteInput,
   type CreateSessionInput,
+  type CreateWorkflowInput,
   type CreateWorkspaceInput,
   type DashboardWidgetConfig,
   type FileSearchInput,
@@ -43,6 +51,7 @@ import {
   type LocalDataExport,
   type ModuleState,
   type Note,
+  type RecordWorkflowRunInput,
   type SessionSnapshot,
   type StorageInfo,
   type SystemSnapshot,
@@ -50,7 +59,10 @@ import {
   type UpdateLauncherItemInput,
   type UpdateNoteInput,
   type UpdateSessionInput,
+  type UpdateWorkflowInput,
   type UpdateWorkspaceInput,
+  type Workflow,
+  type WorkflowRun,
   type Workspace,
 } from "@/types/core";
 
@@ -284,5 +296,61 @@ export const api = {
   async restoreSession(id: string): Promise<string[]> {
     const res = await invoke("restore_session", { id });
     return z.array(z.string()).parse(res);
+  },
+
+  async listWorkflows(): Promise<Workflow[]> {
+    const res = await invoke("list_workflows");
+    return z.array(WorkflowSchema).parse(res);
+  },
+
+  async createWorkflow(input: CreateWorkflowInput): Promise<Workflow> {
+    const valid = CreateWorkflowInputSchema.parse(input);
+    const res = await invoke("create_workflow", { input: valid });
+    return WorkflowSchema.parse(res);
+  },
+
+  async updateWorkflow(input: UpdateWorkflowInput): Promise<Workflow> {
+    const valid = UpdateWorkflowInputSchema.parse(input);
+    const res = await invoke("update_workflow", { input: valid });
+    return WorkflowSchema.parse(res);
+  },
+
+  async duplicateWorkflow(id: string): Promise<Workflow> {
+    const res = await invoke("duplicate_workflow", { id });
+    return WorkflowSchema.parse(res);
+  },
+
+  async deleteWorkflow(id: string): Promise<void> {
+    await invoke("delete_workflow", { id });
+  },
+
+  async recordWorkflowRun(
+    input: RecordWorkflowRunInput
+  ): Promise<WorkflowRun> {
+    const valid = RecordWorkflowRunInputSchema.parse(input);
+    const res = await invoke("record_workflow_run", { input: valid });
+    return WorkflowRunSchema.parse(res);
+  },
+
+  async listWorkflowRuns(
+    workflowId?: string,
+    limit = 50
+  ): Promise<WorkflowRun[]> {
+    const res = await invoke("list_workflow_runs", {
+      workflowId: workflowId ?? null,
+      limit,
+    });
+    return z.array(WorkflowRunSchema).parse(res);
+  },
+
+  async runApprovedCommand(
+    command: string,
+    workingDir?: string
+  ): Promise<CommandOutput> {
+    const res = await invoke("run_approved_command", {
+      command,
+      workingDir: workingDir || null,
+    });
+    return CommandOutputSchema.parse(res);
   },
 };

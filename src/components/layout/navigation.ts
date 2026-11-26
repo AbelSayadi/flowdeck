@@ -38,7 +38,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Workflows",
     icon: GitBranch,
     section: "platform",
-    plannedPhase: "Phase 4",
   },
   {
     id: "ai-assistant",

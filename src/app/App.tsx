@@ -1,4 +1,4 @@
-import { Bot, GitBranch, Layers } from "lucide-react";
+import { Bot, Layers } from "lucide-react";
 import { useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { registerBuiltInModules } from "@/modules";
@@ -9,9 +9,11 @@ import { ModuleHostPage } from "@/pages/ModuleHostPage";
 import { ModuleManagerPage } from "@/pages/ModuleManagerPage";
 import { PlannedPage } from "@/pages/PlannedPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { WorkflowsPage } from "@/pages/WorkflowsPage";
 import { WorkspacesPage } from "@/pages/WorkspacesPage";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
+import { useWorkflowsStore } from "@/stores/useWorkflowsStore";
 
 registerBuiltInModules();
 
@@ -20,11 +22,12 @@ export function App() {
   const activePage = useAppStore((s) => s.activePage);
   const bootstrap = useAppStore((s) => s.bootstrap);
   const loadModules = useModulesStore((s) => s.loadModules);
+  const loadWorkflows = useWorkflowsStore((s) => s.loadWorkflows);
   const activeModuleId = useModulesStore((s) => s.activeModuleId);
 
   useEffect(() => {
-    void Promise.all([bootstrap(), loadModules()]);
-  }, [bootstrap, loadModules]);
+    void Promise.all([bootstrap(), loadModules(), loadWorkflows()]);
+  }, [bootstrap, loadModules, loadWorkflows]);
 
   if (!initialized) {
     return (
@@ -56,20 +59,7 @@ export function App() {
       case "settings":
         return <SettingsPage />;
       case "workflows":
-        return (
-          <PlannedPage
-            title="Workflows"
-            phase="Phase 4"
-            description="Chain module actions and desktop commands into repeatable personal workflows."
-            icon={<GitBranch className="h-5 w-5" />}
-            highlights={[
-              "Sequential workflow builder and action registry",
-              "Open apps, folders, and module actions",
-              "Run, pause, cancel, and inspect history",
-              "Workspace-specific favorite workflows",
-            ]}
-          />
-        );
+        return <WorkflowsPage />;
       case "ai-assistant":
         return (
           <PlannedPage

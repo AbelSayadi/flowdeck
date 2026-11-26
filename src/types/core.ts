@@ -267,3 +267,84 @@ export const UpdateSessionInputSchema = z.object({
   targets: z.array(SessionTargetSchema).min(1, "Add at least one target"),
 });
 export type UpdateSessionInput = z.infer<typeof UpdateSessionInputSchema>;
+
+export const WorkflowStepSchema = z.object({
+  id: z.string().min(1),
+  actionType: z.string().min(1),
+  label: z.string().min(1),
+  params: z.record(z.string(), z.unknown()),
+  continueOnError: z.boolean().default(false),
+});
+export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
+
+export const WorkflowSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  name: z.string(),
+  description: z.string(),
+  favorite: z.boolean(),
+  steps: z.array(WorkflowStepSchema),
+  runCount: z.number(),
+  lastRunAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Workflow = z.infer<typeof WorkflowSchema>;
+
+export const CreateWorkflowInputSchema = z.object({
+  workspaceId: z.string().default("all"),
+  name: z.string().trim().min(1, "Workflow name is required").max(100),
+  description: z.string().trim().max(300).default(""),
+  favorite: z.boolean().default(false),
+  steps: z.array(WorkflowStepSchema).min(1, "Add at least one step"),
+});
+export type CreateWorkflowInput = z.infer<typeof CreateWorkflowInputSchema>;
+
+export const UpdateWorkflowInputSchema = CreateWorkflowInputSchema.extend({
+  id: z.string().min(1),
+});
+export type UpdateWorkflowInput = z.infer<typeof UpdateWorkflowInputSchema>;
+
+export const WorkflowStepLogSchema = z.object({
+  stepId: z.string(),
+  label: z.string(),
+  actionType: z.string(),
+  status: z.string(),
+  message: z.string(),
+  durationMs: z.number(),
+});
+export type WorkflowStepLog = z.infer<typeof WorkflowStepLogSchema>;
+
+export const WorkflowRunSchema = z.object({
+  id: z.string(),
+  workflowId: z.string(),
+  workflowName: z.string(),
+  status: z.enum(["completed", "failed", "cancelled"]),
+  startedAt: z.string(),
+  finishedAt: z.string(),
+  durationMs: z.number(),
+  error: z.string().nullable(),
+  stepLogs: z.array(WorkflowStepLogSchema),
+});
+export type WorkflowRun = z.infer<typeof WorkflowRunSchema>;
+
+export const RecordWorkflowRunInputSchema = z.object({
+  workflowId: z.string(),
+  workflowName: z.string(),
+  status: z.enum(["completed", "failed", "cancelled"]),
+  startedAt: z.string(),
+  finishedAt: z.string(),
+  durationMs: z.number(),
+  error: z.string().nullable(),
+  stepLogs: z.array(WorkflowStepLogSchema),
+});
+export type RecordWorkflowRunInput = z.infer<
+  typeof RecordWorkflowRunInputSchema
+>;
+
+export const CommandOutputSchema = z.object({
+  exitCode: z.number(),
+  stdout: z.string(),
+  stderr: z.string(),
+});
+export type CommandOutput = z.infer<typeof CommandOutputSchema>;

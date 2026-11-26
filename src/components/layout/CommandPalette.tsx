@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   FolderKanban,
+  GitBranch,
   PanelLeft,
   Puzzle,
   Search,
@@ -11,11 +12,18 @@ import { NAV_ITEMS } from "@/components/layout/navigation";
 import { moduleRegistry } from "@/modules/registry";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
+import { useWorkflowsStore } from "@/stores/useWorkflowsStore";
 
 interface PaletteItem {
   id: string;
   label: string;
-  group: "Navigation" | "Modules" | "Module Commands" | "Workspaces" | "Interface";
+  group:
+    | "Navigation"
+    | "Modules"
+    | "Module Commands"
+    | "Workflows"
+    | "Workspaces"
+    | "Interface";
   onSelect: () => void;
 }
 
@@ -31,6 +39,8 @@ export function CommandPalette() {
   const moduleStates = useModulesStore((s) => s.states);
   const openModule = useModulesStore((s) => s.openModule);
   const closeModule = useModulesStore((s) => s.closeModule);
+  const workflows = useWorkflowsStore((s) => s.workflows);
+  const runWorkflow = useWorkflowsStore((s) => s.runWorkflow);
 
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -68,6 +78,17 @@ export function CommandPalette() {
       }))
     );
 
+    const wfCommands: PaletteItem[] = workflows.map((wf) => ({
+      id: `wf-${wf.id}`,
+      label: `Run workflow: ${wf.name}`,
+      group: "Workflows",
+      onSelect: () => {
+        closeModule();
+        setActivePage("workflows");
+        void runWorkflow(wf);
+      },
+    }));
+
     const wsCommands: PaletteItem[] = workspaces.map((ws) => ({
       id: `ws-${ws.id}`,
       label: `Switch workspace: ${ws.name}`,
@@ -88,6 +109,7 @@ export function CommandPalette() {
     return [
       ...navCommands,
       ...moduleOpenCommands,
+      ...wfCommands,
       ...moduleActionCommands,
       ...wsCommands,
       ...quickCommands,
@@ -97,6 +119,8 @@ export function CommandPalette() {
     closeModule,
     moduleStates,
     openModule,
+    workflows,
+    runWorkflow,
     workspaces,
     switchWorkspace,
     sidebarCollapsed,
@@ -204,6 +228,8 @@ export function CommandPalette() {
                     <PanelLeft className="h-3.5 w-3.5 text-zinc-500" />
                   ) : item.group === "Modules" ? (
                     <Puzzle className="h-3.5 w-3.5 text-[var(--fd-accent)]" />
+                  ) : item.group === "Workflows" ? (
+                    <GitBranch className="h-3.5 w-3.5 text-[var(--fd-accent)]" />
                   ) : item.group === "Module Commands" ? (
                     <Terminal className="h-3.5 w-3.5 text-zinc-500" />
                   ) : (

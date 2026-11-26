@@ -69,6 +69,14 @@ pub fn run() {
             commands::phase3::update_session,
             commands::phase3::delete_session,
             commands::phase3::restore_session,
+            commands::phase4::list_workflows,
+            commands::phase4::create_workflow,
+            commands::phase4::update_workflow,
+            commands::phase4::duplicate_workflow,
+            commands::phase4::delete_workflow,
+            commands::phase4::record_workflow_run,
+            commands::phase4::list_workflow_runs,
+            commands::phase4::run_approved_command,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -77,6 +85,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::commands::phase3::*;
+    use super::commands::phase4::*;
     use super::commands::*;
     use super::db::Database;
     use super::models::*;
@@ -265,5 +274,60 @@ mod tests {
         })
         .expect("search files");
         assert!(results.iter().any(|r| r.name == "Cargo.toml"));
+    }
+
+    #[test]
+    fn phase4_workflows_crud_duplicate_and_runs_persist() {
+        let db = Database::open_in_memory().expect("open in-memory db");
+        let conn = db.conn.lock().unwrap();
+
+        let wf = create_workflow_inner(
+            &conn,
+            CreateWorkflowInput {
+                workspace_id: "ws-development".to_string(),
+                name: "Morning Dev Routine".to_string(),
+                description: "Open project and copy greeting".to_string(),
+                favorite: true,
+                steps: vec![WorkflowStep {
+                    id: "step-1".to_string(),
+                    action_type: "notify".to_string(),
+                    label: "Notify start".to_string(),
+                    params: serde_json::json!({ "message": "Starting dev session" }),
+                    continue_on_error: false,
+                }],
+            },
+        )
+        .expect("create workflow");
+        assert_eq!(wf.name, "Morning Dev Routine");
+
+        let copy = duplicate_workflow_inner(&conn, &wf.id).expect("duplicate workflow");
+        assert_eq!(copy.name, "Morning Dev Routine (Copy)");
+        assert_eq!(list_workflows_inner(&conn).unwrap().len(), 2);
+
+        let run = record_workflow_run_inner(
+            &conn,
+            RecordWorkflowRunInput {
+                workflow_id: wf.id.clone(),
+                workflow_name: wf.name.clone(),
+                status: "completed".to_string(),
+                started_at: "2026-11-26T00:00:00Z".to_string(),
+                finished_at: "2026-11-26T00:00:01Z".to_string(),
+                duration_ms: 1000,
+                error: None,
+                step_logs: vec![WorkflowStepLog {
+                    step_id: "step-1".to_string(),
+                    label: "Notify start".to_string(),
+                    action_type: "notify".to_string(),
+                    status: "completed".to_string(),
+                    message: "Starting dev session".to_string(),
+                    duration_ms: 12,
+                }],
+            },
+        )
+        .expect("record run");
+        assert_eq!(run.status, "completed");
+
+        let runs = list_workflow_runs_inner(&conn, Some(&wf.id), 10).expect("list runs");
+        assert_eq!(runs.len(), 1);
     }
 }

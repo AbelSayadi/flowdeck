@@ -301,5 +301,60 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to record migration 3: {e}"))?;
     }
 
+    let applied_v4: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 4)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 4: {e}"))?;
+
+    if !applied_v4 {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS workflows (
+                id TEXT PRIMARY KEY,
+                workspace_id TEXT NOT NULL DEFAULT 'all',
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                favorite INTEGER NOT NULL DEFAULT 0,
+                steps_json TEXT NOT NULL DEFAULT '[]',
+                run_count INTEGER NOT NULL DEFAULT 0,
+                last_run_at TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS workflow_runs (
+                id TEXT PRIMARY KEY,
+                workflow_id TEXT NOT NULL,
+                workflow_name TEXT NOT NULL,
+                status TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                finished_at TEXT NOT NULL,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                error TEXT,
+                step_logs_json TEXT NOT NULL DEFAULT '[]'
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_workflows_fav ON workflows(favorite DESC, updated_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_workflow_runs_started ON workflow_runs(started_at DESC);",
+        )
+        .map_err(|e| format!("Failed to apply migration 4: {e}"))?;
+
+        let now = now_iso();
+        log_activity(
+            conn,
+            "Applied database migration v4",
+            "system",
+            "Added workflows and workflow_runs tables.",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (4, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 4: {e}"))?;
+    }
+
     Ok(())
 }
