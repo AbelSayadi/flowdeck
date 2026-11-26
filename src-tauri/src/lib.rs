@@ -760,4 +760,57 @@ mod tests {
         let list = list_clipboard_history_inner(&conn, 10).expect("list clipboard");
         assert_eq!(list.len(), 2);
     }
+
+    #[test]
+    fn phase8_restore_rejects_corrupt_and_preserves_active_db() {
+        let tmp = std::env::temp_dir().join(format!("flowdeck-p8-safe-{}", uuid::Uuid::new_v4()));
+        let db_path = tmp.join("flowdeck.db");
+        let foreign_db = tmp.join("foreign.db");
+        let truncated_db = tmp.join("truncated.db");
+
+        let db = Database::open(db_path.clone()).expect("open active db");
+        {
+            let conn = db.conn.lock().unwrap();
+            create_idea_inner(
+                &conn,
+                CreateIdeaInput {
+                    title: "Must Survive".to_string(),
+                    description: "".to_string(),
+                    category: "General".to_string(),
+                    status: "idea".to_string(),
+                },
+            )
+            .expect("seed active idea");
+        }
+
+        // Valid SQLite file but missing FlowDeck schema_migrations table
+        {
+            let conn = rusqlite::Connection::open(&foreign_db).expect("create foreign db");
+            conn.execute("CREATE TABLE other (id INTEGER)", []).unwrap();
+        }
+        assert!(restore_database_inner(&db, &foreign_db.display().to_string()).is_err());
+
+        // Truncated file with valid SQLite header prefix
+        std::fs::write(&truncated_db, b"SQLite format 3\0corrupted").unwrap();
+        assert!(restore_database_inner(&db, &truncated_db.display().to_string()).is_err());
+
+        // Active DB must still be readable and writable with original data intact
+        {
+            let conn = db.conn.lock().unwrap();
+            let ideas = list_ideas_inner(&conn).expect("active db still readable");
+            assert_eq!(ideas.len(), 1);
+            assert_eq!(ideas[0].title, "Must Survive");
+        }
+
+        // No leftover .tmp staging/rollback files in tmp dir
+        let leftovers: Vec<_> = std::fs::read_dir(&tmp)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .collect();
+        assert!(leftovers.is_empty());
+
+        drop(db);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

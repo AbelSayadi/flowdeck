@@ -1,6 +1,7 @@
 import { Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/Input";
+import { formatLocalDate } from "@/lib/date";
 import type { WidgetInstance } from "@/types/core";
 
 export function DailyIntentionWidget({
@@ -10,7 +11,7 @@ export function DailyIntentionWidget({
   instance: WidgetInstance;
   onUpdateConfig: (cfg: Record<string, unknown>) => void;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = formatLocalDate();
   const storedDate =
     typeof instance.config.date === "string" ? instance.config.date : today;
   const initialGoal =

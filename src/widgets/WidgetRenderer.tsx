@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { cn, formatBytes, formatRelativeDate } from "@/lib/cn";
+import { addLocalDays, formatLocalDate } from "@/lib/date";
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
@@ -449,7 +450,7 @@ function CountdownWidget({ instance, onUpdateConfig }: WidgetRenderProps) {
   const targetDate =
     typeof instance.config.targetDate === "string"
       ? instance.config.targetDate
-      : new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      : formatLocalDate(addLocalDays(new Date(), 7));
 
   const diffMs = new Date(`${targetDate}T00:00:00`).getTime() - Date.now();
   const daysLeft = Math.ceil(diffMs / 86400000);

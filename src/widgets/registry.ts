@@ -15,6 +15,7 @@ import {
   StickyNote,
   type LucideIcon,
 } from "lucide-react";
+import { addLocalDays, formatLocalDate } from "@/lib/date";
 
 export interface BuiltInWidgetMeta {
   type: string;
@@ -102,7 +103,7 @@ export const BUILTIN_WIDGETS: BuiltInWidgetMeta[] = [
     defaultAccent: "sky",
     defaultConfig: {
       eventLabel: "Next Milestone",
-      targetDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+      targetDate: formatLocalDate(addLocalDays(new Date(), 14)),
     },
   },
   {
@@ -200,6 +201,50 @@ export function getBuiltInWidgetMeta(
 ): BuiltInWidgetMeta | undefined {
   return BUILTIN_WIDGETS.find((w) => w.type === type);
 }
+
+export interface BoardPreset {
+  id: string;
+  name: string;
+  description: string;
+  widgetTypes: string[];
+}
+
+export const BOARD_PRESETS: BoardPreset[] = [
+  {
+    id: "focus",
+    name: "Focus",
+    description: "Hourglass timer, ambient mixer, daily intention, and tasks.",
+    widgetTypes: [
+      "hourglass_focus",
+      "ambient_mixer",
+      "daily_intention",
+      "todo_list",
+    ],
+  },
+  {
+    id: "daily",
+    name: "Daily",
+    description: "Clock, tasks, sticky note, habit streaks, and world clock.",
+    widgetTypes: [
+      "clock_focus",
+      "todo_list",
+      "sticky_note",
+      "habit_tracker",
+      "world_clock",
+    ],
+  },
+  {
+    id: "developer",
+    name: "Developer",
+    description: "Live system monitor, quick calc, quick launch, and ideas pulse.",
+    widgetTypes: [
+      "system_monitor",
+      "quick_calc",
+      "quick_launch",
+      "ideas_vault",
+    ],
+  },
+];
 
 export const WIDGET_ACCENT_STYLES: Record<string, string> = {
   default: "",

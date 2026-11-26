@@ -297,13 +297,15 @@ export function getDefaultParamsForAction(
   return out;
 }
 
+import { formatLocalDate } from "@/lib/date";
+
 export function interpolateTemplate(
   raw: string,
   vars: Record<string, string>
 ): string {
   const now = new Date();
   const builtIns: Record<string, string> = {
-    date: now.toISOString().slice(0, 10),
+    date: formatLocalDate(now),
     time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     ...vars,
   };

@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Switch } from "@/components/ui/Switch";
 import { cn, formatBytes } from "@/lib/cn";
+import { formatLocalDate } from "@/lib/date";
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
@@ -122,7 +123,7 @@ export function SettingsPage() {
 
   useEffect(() => {
     void api.getUserHomeDir().then((home) => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = formatLocalDate();
       setBackupPath(`${home}\\FlowDeckBackups\\flowdeck-${today}.db`);
     });
   }, []);
@@ -136,7 +137,7 @@ export function SettingsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `flowdeck-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `flowdeck-export-${formatLocalDate()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       setExportStatus("Exported local data snapshot as JSON.");

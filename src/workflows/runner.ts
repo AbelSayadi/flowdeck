@@ -1,6 +1,7 @@
 import { api } from "@/lib/tauri";
 import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
+import { useToastStore } from "@/stores/useToastStore";
 import type { Workflow, WorkflowStep, WorkflowStepLog } from "@/types/core";
 import { interpolateTemplate } from "@/workflows/actionRegistry";
 
@@ -384,22 +385,37 @@ export class WorkflowExecutionController {
     const finishedAt = new Date().toISOString();
     const durationMs = Date.now() - startMs;
 
-    this.state.running = false;
-    this.state.paused = false;
-    this.state.pendingInputPrompt = null;
-    this.emit();
+    try {
+      this.state.running = false;
+      this.state.paused = false;
+      this.state.pendingInputPrompt = null;
+      this.emit();
 
-    await api.recordWorkflowRun({
-      workflowId: workflow.id,
-      workflowName: workflow.name,
-      status: finalStatus,
-      startedAt,
-      finishedAt,
-      durationMs,
-      error: finalError,
-      stepLogs: logs,
-    });
-
-    await this.callbacks.onComplete();
+      try {
+        await api.recordWorkflowRun({
+          workflowId: workflow.id,
+          workflowName: workflow.name,
+          status: finalStatus,
+          startedAt,
+          finishedAt,
+          durationMs,
+          error: finalError,
+          stepLogs: logs,
+        });
+      } catch (persistErr) {
+        const msg =
+          persistErr instanceof Error ? persistErr.message : String(persistErr);
+        const notice = `Workflow ${finalStatus}, but saving run history failed: ${msg}`;
+        this.state.lastNotice = notice;
+        this.emit();
+        useToastStore.getState().push(notice, "error");
+      }
+    } finally {
+      this.state.running = false;
+      this.state.paused = false;
+      this.state.pendingInputPrompt = null;
+      this.emit();
+      await this.callbacks.onComplete();
+    }
   }
 }

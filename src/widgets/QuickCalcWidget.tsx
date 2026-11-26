@@ -1,23 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/Input";
-
-function safeEvalMath(expr: string): string | null {
-  const cleaned = expr.trim().replace(/,/g, "");
-  if (!cleaned) return null;
-  if (!/^[0-9+\-*/().%\s^]+$/.test(cleaned)) return null;
-  try {
-    const jsExpr = cleaned.replace(/\^/g, "**");
-    // eslint-disable-next-line no-new-func
-    const val = Function(`"use strict"; return (${jsExpr});`)() as unknown;
-    if (typeof val === "number" && Number.isFinite(val)) {
-      return Number.isInteger(val) ? String(val) : String(Number(val.toFixed(6)));
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
+import { formatArithmeticResult } from "@/lib/mathParser";
 
 function hexToRgb(hex: string): string | null {
   const m = hex.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
@@ -34,7 +18,7 @@ export function QuickCalcWidget() {
   const [hexInput, setHexInput] = useState("#38bdf8");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const mathResult = useMemo(() => safeEvalMath(expr), [expr]);
+  const mathResult = useMemo(() => formatArithmeticResult(expr), [expr]);
   const remResult = useMemo(() => {
     const n = Number(pxInput);
     return Number.isFinite(n) && pxInput.trim() !== ""

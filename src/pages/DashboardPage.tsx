@@ -2,20 +2,26 @@ import { listen } from "@tauri-apps/api/event";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   Columns2,
+  Copy,
   GripVertical,
   LayoutGrid,
   Maximize2,
+  Pencil,
   PictureInPicture2,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Square,
   Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Dialog } from "@/components/ui/Dialog";
+import { Input } from "@/components/ui/Input";
 import { EmptyState, PageHeader } from "@/components/ui/PageHeader";
 import { cn } from "@/lib/cn";
 import { api } from "@/lib/tauri";
@@ -25,9 +31,11 @@ import { useWidgetsStore } from "@/stores/useWidgetsStore";
 import type { WidgetInstance } from "@/types/core";
 import { WidgetRenderer } from "@/widgets/WidgetRenderer";
 import {
+  BOARD_PRESETS,
   BUILTIN_WIDGETS,
   WIDGET_ACCENT_STYLES,
   getBuiltInWidgetMeta,
+  type BoardPreset,
 } from "@/widgets/registry";
 
 const ACCENT_OPTIONS = ["default", "sky", "emerald", "amber", "violet", "rose"];
@@ -49,6 +57,8 @@ export function DashboardPage() {
   const [customizing, setCustomizing] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [focusedWidgetId, setFocusedWidgetId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [dragCursor, setDragCursor] = useState<{ x: number; y: number } | null>(
@@ -189,6 +199,56 @@ export function DashboardPage() {
     });
   };
 
+  const handleDuplicateWidget = async (inst: WidgetInstance) => {
+    try {
+      await addWidgetToBoard({
+        workspaceId: activeWorkspaceId,
+        widgetType: inst.widgetType,
+        title: `${inst.title} (Copy)`,
+        span: inst.span,
+        accent: inst.accent,
+        config: inst.config,
+      });
+      pushToast(`Duplicated "${inst.title}"`, "success");
+    } catch {
+      // Toast already surfaced by store
+    }
+  };
+
+  const handleCommitRename = async (inst: WidgetInstance) => {
+    const nextTitle = renameDraft.trim();
+    setRenamingId(null);
+    if (!nextTitle || nextTitle === inst.title) return;
+    await updateWidgetInstance({
+      id: inst.id,
+      title: nextTitle,
+      span: inst.span,
+      accent: inst.accent,
+      config: inst.config,
+    });
+    pushToast(`Renamed widget to "${nextTitle}"`, "success");
+  };
+
+  const handleApplyPreset = async (preset: BoardPreset) => {
+    try {
+      for (const wtype of preset.widgetTypes) {
+        const meta = getBuiltInWidgetMeta(wtype);
+        if (!meta) continue;
+        await addWidgetToBoard({
+          workspaceId: activeWorkspaceId,
+          widgetType: meta.type,
+          title: meta.name,
+          span: meta.defaultSpan,
+          accent: meta.defaultAccent,
+          config: meta.defaultConfig,
+        });
+      }
+      pushToast(`Added "${preset.name}" starter widgets`, "success");
+    } catch {
+      // Toast already surfaced by store
+    }
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -227,16 +287,49 @@ export function DashboardPage() {
         }
       />
 
+      {customizing && (
+        <div className="fd-glass-well flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs">
+          <span className="flex items-center gap-1.5 text-zinc-300">
+            <Sparkles className="h-3.5 w-3.5 text-[var(--fd-accent)]" />
+            Add a starter preset to this board:
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {BOARD_PRESETS.map((preset) => (
+              <Button
+                key={preset.id}
+                size="sm"
+                variant="secondary"
+                onClick={() => void handleApplyPreset(preset)}
+                title={preset.description}
+              >
+                + {preset.name}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {instances.length === 0 ? (
         <EmptyState
           icon={<LayoutGrid className="h-5 w-5" />}
           title="This board has no widgets yet"
-          description="Add ready-to-use widgets or your own custom HTML/JS widgets to build your personal command center."
+          description="Add individual widgets or load a Focus, Daily, or Developer starter preset."
           action={
-            <Button variant="primary" onClick={() => setPickerOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Add First Widget
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button variant="primary" onClick={() => setPickerOpen(true)}>
+                <Plus className="h-4 w-4" />
+                Add Widget
+              </Button>
+              {BOARD_PRESETS.map((preset) => (
+                <Button
+                  key={preset.id}
+                  variant="secondary"
+                  onClick={() => void handleApplyPreset(preset)}
+                >
+                  {preset.name} Preset
+                </Button>
+              ))}
+            </div>
           }
         />
       ) : (
@@ -272,9 +365,32 @@ export function DashboardPage() {
                   <CardTitle className="flex items-center gap-2">
                     <GripVertical className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
                     {Icon && (
-                      <Icon className="h-4 w-4 text-[var(--fd-accent)]" />
+                      <Icon className="h-4 w-4 shrink-0 text-[var(--fd-accent)]" />
                     )}
-                    {inst.title}
+                    {renamingId === inst.id ? (
+                      <div className="flex items-center gap-1">
+                        <Input
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void handleCommitRename(inst);
+                            if (e.key === "Escape") setRenamingId(null);
+                          }}
+                          autoFocus
+                          className="h-6 w-36 px-2 text-xs"
+                        />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => void handleCommitRename(inst)}
+                          aria-label="Save widget title"
+                        >
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <span>{inst.title}</span>
+                    )}
                   </CardTitle>
 
                   <div className="flex items-center gap-1">
@@ -300,6 +416,27 @@ export function DashboardPage() {
                             </option>
                           ))}
                         </select>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => {
+                            setRenamingId(inst.id);
+                            setRenameDraft(inst.title);
+                          }}
+                          title="Rename widget"
+                          aria-label="Rename widget"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => void handleDuplicateWidget(inst)}
+                          title="Duplicate widget"
+                          aria-label="Duplicate widget"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"
@@ -407,6 +544,9 @@ export function DashboardPage() {
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {BUILTIN_WIDGETS.map((meta) => {
               const Icon = meta.icon;
+              const onBoardCount = instances.filter(
+                (w) => w.widgetType === meta.type
+              ).length;
               return (
                 <button
                   key={meta.type}
@@ -426,9 +566,14 @@ export function DashboardPage() {
                   className="fd-glass-well flex items-start gap-2.5 rounded-xl p-3 text-left transition-colors hover:border-[var(--fd-accent-border)] cursor-pointer"
                 >
                   <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--fd-accent)]" />
-                  <div>
-                    <div className="text-xs font-semibold text-zinc-100">
-                      {meta.name}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold text-zinc-100">
+                        {meta.name}
+                      </span>
+                      {onBoardCount > 0 && (
+                        <Badge variant="accent">On board ({onBoardCount})</Badge>
+                      )}
                     </div>
                     <div className="mt-0.5 text-[11px] text-zinc-400">
                       {meta.description}
