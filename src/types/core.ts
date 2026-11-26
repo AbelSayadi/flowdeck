@@ -3,6 +3,18 @@ import { z } from "zod";
 export const AccentColorSchema = z.enum(["sky", "emerald", "amber", "violet"]);
 export type AccentColor = z.infer<typeof AccentColorSchema>;
 
+export const ThemePresetSchema = z.enum([
+  "midnight",
+  "ocean",
+  "obsidian",
+  "amethyst",
+  "slate",
+]);
+export type ThemePreset = z.infer<typeof ThemePresetSchema>;
+
+export const GlassStrengthSchema = z.enum(["clear", "balanced", "frosted"]);
+export type GlassStrength = z.infer<typeof GlassStrengthSchema>;
+
 export const IdeaStatusSchema = z.enum([
   "idea",
   "planned",
@@ -13,6 +25,7 @@ export type IdeaStatus = z.infer<typeof IdeaStatusSchema>;
 
 export const NavPageSchema = z.enum([
   "dashboard",
+  "widgets",
   "workspaces",
   "modules",
   "workflows",
@@ -47,6 +60,9 @@ export const AppSettingsSchema = z.object({
   clock24h: z.boolean(),
   confirmDestructive: z.boolean(),
   activeWorkspaceId: z.string(),
+  themePreset: ThemePresetSchema.default("midnight"),
+  glassStrength: GlassStrengthSchema.default("balanced"),
+  minimizeToTray: z.boolean().default(true),
 });
 export type AppSettings = z.infer<typeof AppSettingsSchema>;
 
@@ -523,3 +539,71 @@ export const CreateMcpServerInputSchema = z.object({
   endpointUrl: z.string().trim().min(1),
 });
 export type CreateMcpServerInput = z.infer<typeof CreateMcpServerInputSchema>;
+
+export const WidgetInstanceSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  widgetType: z.string(),
+  title: z.string(),
+  span: z.number().int().min(1).max(2),
+  orderIndex: z.number(),
+  accent: z.string(),
+  config: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type WidgetInstance = z.infer<typeof WidgetInstanceSchema>;
+
+export const CreateWidgetInstanceInputSchema = z.object({
+  workspaceId: z.string().min(1),
+  widgetType: z.string().min(1),
+  title: z.string().trim().min(1).max(80),
+  span: z.number().int().min(1).max(2).default(1),
+  accent: z.string().default("default"),
+  config: z.record(z.string(), z.unknown()).default({}),
+});
+export type CreateWidgetInstanceInput = z.infer<
+  typeof CreateWidgetInstanceInputSchema
+>;
+
+export const UpdateWidgetInstanceInputSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().trim().min(1).max(80),
+  span: z.number().int().min(1).max(2),
+  accent: z.string(),
+  config: z.record(z.string(), z.unknown()),
+});
+export type UpdateWidgetInstanceInput = z.infer<
+  typeof UpdateWidgetInstanceInputSchema
+>;
+
+export const CustomWidgetSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  category: z.string(),
+  html: z.string(),
+  defaultSpan: z.number().int().min(1).max(2),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type CustomWidget = z.infer<typeof CustomWidgetSchema>;
+
+export const CreateCustomWidgetInputSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  description: z.string().trim().default(""),
+  category: z.string().trim().default("Custom"),
+  html: z.string().trim().min(1),
+  defaultSpan: z.number().int().min(1).max(2).default(1),
+});
+export type CreateCustomWidgetInput = z.infer<
+  typeof CreateCustomWidgetInputSchema
+>;
+
+export const UpdateCustomWidgetInputSchema =
+  CreateCustomWidgetInputSchema.extend({
+    id: z.string().min(1),
+  });
+export type UpdateCustomWidgetInput = z.infer<
+  typeof UpdateCustomWidgetInputSchema
+>;

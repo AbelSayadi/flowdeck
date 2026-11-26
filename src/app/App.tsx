@@ -8,6 +8,9 @@ import { useModulesStore } from "@/stores/useModulesStore";
 import { useWorkflowsStore } from "@/stores/useWorkflowsStore";
 import { useTriggerScheduler } from "@/workflows/useTriggerScheduler";
 
+const WidgetsPage = lazy(() =>
+  import("@/pages/WidgetsPage").then((m) => ({ default: m.WidgetsPage }))
+);
 const WorkspacesPage = lazy(() =>
   import("@/pages/WorkspacesPage").then((m) => ({ default: m.WorkspacesPage }))
 );
@@ -83,6 +86,8 @@ export function App() {
     switch (activePage) {
       case "dashboard":
         return <DashboardPage />;
+      case "widgets":
+        return <WidgetsPage />;
       case "workspaces":
         return <WorkspacesPage />;
       case "modules":

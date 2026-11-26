@@ -1,0 +1,204 @@
+import {
+  CalendarClock,
+  CheckSquare,
+  Clock,
+  Cpu,
+  Flame,
+  History,
+  Lightbulb,
+  Rocket,
+  StickyNote,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface BuiltInWidgetMeta {
+  type: string;
+  name: string;
+  description: string;
+  category: "Focus" | "Productivity" | "Launcher" | "System";
+  icon: LucideIcon;
+  defaultSpan: 1 | 2;
+  defaultAccent: string;
+  defaultConfig: Record<string, unknown>;
+}
+
+export const BUILTIN_WIDGETS: BuiltInWidgetMeta[] = [
+  {
+    type: "clock_focus",
+    name: "Clock & Pomodoro Focus",
+    description:
+      "Live desktop clock with 25/5/15-minute focus timer presets.",
+    category: "Focus",
+    icon: Clock,
+    defaultSpan: 1,
+    defaultAccent: "sky",
+    defaultConfig: { presetMinutes: 25 },
+  },
+  {
+    type: "todo_list",
+    name: "Tasks & Checklist",
+    description:
+      "Interactive per-board task checklist with progress bar and instant SQLite persistence.",
+    category: "Productivity",
+    icon: CheckSquare,
+    defaultSpan: 1,
+    defaultAccent: "emerald",
+    defaultConfig: { items: [] },
+  },
+  {
+    type: "habit_tracker",
+    name: "Daily Habit Streaks",
+    description:
+      "7-day habit grid to track daily routines and build streaks right on your board.",
+    category: "Focus",
+    icon: Flame,
+    defaultSpan: 1,
+    defaultAccent: "violet",
+    defaultConfig: {
+      habits: [
+        {
+          id: "h-default",
+          name: "Deep Focus",
+          days: [false, false, false, false, false, false, false],
+        },
+      ],
+    },
+  },
+  {
+    type: "sticky_note",
+    name: "Frosted Sticky Note",
+    description:
+      "Quick auto-saving frosted glass note pinned directly onto your board.",
+    category: "Productivity",
+    icon: StickyNote,
+    defaultSpan: 1,
+    defaultAccent: "amber",
+    defaultConfig: { text: "" },
+  },
+  {
+    type: "countdown",
+    name: "Countdown & Deadline",
+    description:
+      "Live countdown to any target date, project milestone, or release.",
+    category: "Focus",
+    icon: CalendarClock,
+    defaultSpan: 1,
+    defaultAccent: "sky",
+    defaultConfig: {
+      eventLabel: "Next Milestone",
+      targetDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+    },
+  },
+  {
+    type: "quick_launch",
+    name: "Quick Launch & Modules",
+    description:
+      "One-click launcher for pinned Windows apps/folders and key FlowDeck modules.",
+    category: "Launcher",
+    icon: Rocket,
+    defaultSpan: 1,
+    defaultAccent: "default",
+    defaultConfig: {},
+  },
+  {
+    type: "ideas_vault",
+    name: "Ideas Vault Pulse",
+    description:
+      "Live status summary and recent ideas from your local Ideas Vault.",
+    category: "Productivity",
+    icon: Lightbulb,
+    defaultSpan: 2,
+    defaultAccent: "default",
+    defaultConfig: {},
+  },
+  {
+    type: "recent_activity",
+    name: "Recent Activity",
+    description:
+      "Live feed of recent workflows, launcher actions, and automation events.",
+    category: "System",
+    icon: History,
+    defaultSpan: 1,
+    defaultAccent: "default",
+    defaultConfig: {},
+  },
+  {
+    type: "system_monitor",
+    name: "System & Storage",
+    description:
+      "Live local SQLite database size, OS target, and FlowDeck runtime health.",
+    category: "System",
+    icon: Cpu,
+    defaultSpan: 1,
+    defaultAccent: "default",
+    defaultConfig: {},
+  },
+];
+
+export function getBuiltInWidgetMeta(
+  type: string
+): BuiltInWidgetMeta | undefined {
+  return BUILTIN_WIDGETS.find((w) => w.type === type);
+}
+
+export const WIDGET_ACCENT_STYLES: Record<string, string> = {
+  default: "",
+  sky: "border-sky-400/25 shadow-[0_8px_30px_rgba(56,189,248,0.08),inset_0_1px_0_rgba(56,189,248,0.16)]",
+  emerald:
+    "border-emerald-400/25 shadow-[0_8px_30px_rgba(52,211,153,0.08),inset_0_1px_0_rgba(52,211,153,0.16)]",
+  amber:
+    "border-amber-400/25 shadow-[0_8px_30px_rgba(251,191,36,0.08),inset_0_1px_0_rgba(251,191,36,0.16)]",
+  violet:
+    "border-violet-400/25 shadow-[0_8px_30px_rgba(167,139,250,0.08),inset_0_1px_0_rgba(167,139,250,0.16)]",
+  rose: "border-rose-400/25 shadow-[0_8px_30px_rgba(251,113,133,0.08),inset_0_1px_0_rgba(251,113,133,0.16)]",
+};
+
+export const STARTER_CUSTOM_WIDGET_HTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; padding: 12px; background: transparent; color: #f4f4f5;
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .count { font-size: 32px; font-weight: 700; font-family: monospace; color: #38bdf8; }
+    button {
+      border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.08);
+      color: #f4f4f5; border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+    }
+    button:hover { background: rgba(56,189,248,0.25); }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <div>
+      <div style="font-size:11px;color:#a1a1aa">Custom Counter</div>
+      <div id="val" class="count">0</div>
+    </div>
+    <div class="row">
+      <button id="dec">-</button>
+      <button id="inc">+</button>
+    </div>
+  </div>
+  <script>
+    let count = 0;
+    const el = document.getElementById("val");
+    const render = () => { el.textContent = String(count); };
+    window.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "flowdeck:widget-init") {
+        count = Number(e.data.config?.count || 0);
+        render();
+      }
+    });
+    const save = () => {
+      render();
+      window.parent.postMessage({ type: "flowdeck:widget-save", config: { count } }, "*");
+    };
+    document.getElementById("inc").onclick = () => { count++; save(); };
+    document.getElementById("dec").onclick = () => { count = Math.max(0, count - 1); save(); };
+  </script>
+</body>
+</html>`;

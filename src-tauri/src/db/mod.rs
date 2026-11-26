@@ -598,5 +598,161 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to record migration 7: {e}"))?;
     }
 
+    let applied_v8: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 8)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 8: {e}"))?;
+
+    if !applied_v8 {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS widget_instances (
+                id TEXT PRIMARY KEY,
+                workspace_id TEXT NOT NULL,
+                widget_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                span INTEGER NOT NULL DEFAULT 1,
+                order_index INTEGER NOT NULL DEFAULT 0,
+                accent TEXT NOT NULL DEFAULT 'default',
+                config_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS custom_widgets (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                category TEXT NOT NULL DEFAULT 'Custom',
+                html TEXT NOT NULL,
+                default_span INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_widget_instances_ws
+              ON widget_instances(workspace_id, order_index ASC);",
+        )
+        .map_err(|e| format!("Failed to apply migration 8: {e}"))?;
+
+        let now = now_iso();
+        let starter_widgets = [
+            (
+                "wi-personal-clock",
+                "ws-personal",
+                "clock_focus",
+                "Clock & Focus",
+                1,
+                0,
+                "sky",
+                "{}",
+            ),
+            (
+                "wi-personal-todo",
+                "ws-personal",
+                "todo_list",
+                "Today's Tasks",
+                1,
+                1,
+                "emerald",
+                r#"{"items":[{"id":"t1","text":"Explore FlowDeck Widgets","done":false}]}"#,
+            ),
+            (
+                "wi-personal-launch",
+                "ws-personal",
+                "quick_launch",
+                "Quick Launch",
+                1,
+                2,
+                "default",
+                "{}",
+            ),
+            (
+                "wi-personal-sticky",
+                "ws-personal",
+                "sticky_note",
+                "Scratch Note",
+                1,
+                3,
+                "amber",
+                r#"{"text":"Double-click any widget header to enter Focus Mode."}"#,
+            ),
+            (
+                "wi-personal-ideas",
+                "ws-personal",
+                "ideas_vault",
+                "Ideas Vault",
+                2,
+                4,
+                "default",
+                "{}",
+            ),
+            (
+                "wi-dev-clock",
+                "ws-development",
+                "clock_focus",
+                "Deep Work Timer",
+                1,
+                0,
+                "emerald",
+                "{}",
+            ),
+            (
+                "wi-dev-habits",
+                "ws-development",
+                "habit_tracker",
+                "Daily Streaks",
+                1,
+                1,
+                "violet",
+                r#"{"habits":[{"id":"h1","name":"Code 1h","days":[false,false,false,false,false,false,false]}]}"#,
+            ),
+            (
+                "wi-dev-launch",
+                "ws-development",
+                "quick_launch",
+                "Dev Launchpad",
+                1,
+                2,
+                "sky",
+                "{}",
+            ),
+            (
+                "wi-dev-sys",
+                "ws-development",
+                "system_monitor",
+                "System & Storage",
+                1,
+                3,
+                "default",
+                "{}",
+            ),
+        ];
+
+        for (id, ws, wtype, title, span, idx, accent, cfg) in starter_widgets {
+            conn.execute(
+                "INSERT OR IGNORE INTO widget_instances (id, workspace_id, widget_type, title, span, order_index, accent, config_json, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![id, ws, wtype, title, span, idx, accent, cfg, &now, &now],
+            )
+            .map_err(|e| format!("Failed seeding starter widget {id}: {e}"))?;
+        }
+
+        log_activity(
+            conn,
+            "Applied database migration v8",
+            "system",
+            "Added widget_instances and custom_widgets tables.",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (8, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 8: {e}"))?;
+    }
+
     Ok(())
 }

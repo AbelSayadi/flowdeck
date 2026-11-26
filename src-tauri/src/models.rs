@@ -18,6 +18,18 @@ pub struct StorageInfo {
     pub activity_count: usize,
 }
 
+fn default_theme_preset() -> String {
+    "midnight".to_string()
+}
+
+fn default_glass_strength() -> String {
+    "balanced".to_string()
+}
+
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
@@ -27,6 +39,12 @@ pub struct AppSettings {
     pub clock_24h: bool,
     pub confirm_destructive: bool,
     pub active_workspace_id: String,
+    #[serde(default = "default_theme_preset")]
+    pub theme_preset: String,
+    #[serde(default = "default_glass_strength")]
+    pub glass_strength: String,
+    #[serde(default = "default_true")]
+    pub minimize_to_tray: bool,
 }
 
 impl Default for AppSettings {
@@ -38,6 +56,9 @@ impl Default for AppSettings {
             clock_24h: true,
             confirm_destructive: true,
             active_workspace_id: "ws-personal".to_string(),
+            theme_preset: default_theme_preset(),
+            glass_strength: default_glass_strength(),
+            minimize_to_tray: true,
         }
     }
 }
@@ -622,5 +643,75 @@ pub struct McpServer {
 pub struct CreateMcpServerInput {
     pub name: String,
     pub endpoint_url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetInstance {
+    pub id: String,
+    pub workspace_id: String,
+    pub widget_type: String,
+    pub title: String,
+    pub span: u8,
+    pub order_index: i64,
+    pub accent: String,
+    pub config: serde_json::Value,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateWidgetInstanceInput {
+    pub workspace_id: String,
+    pub widget_type: String,
+    pub title: String,
+    pub span: u8,
+    pub accent: String,
+    pub config: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateWidgetInstanceInput {
+    pub id: String,
+    pub title: String,
+    pub span: u8,
+    pub accent: String,
+    pub config: serde_json::Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomWidget {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub category: String,
+    pub html: String,
+    pub default_span: u8,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateCustomWidgetInput {
+    pub name: String,
+    pub description: String,
+    pub category: String,
+    pub html: String,
+    pub default_span: u8,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCustomWidgetInput {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub category: String,
+    pub html: String,
+    pub default_span: u8,
 }
 

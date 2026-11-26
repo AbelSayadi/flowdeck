@@ -30,13 +30,27 @@ import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
 import { useToastStore } from "@/stores/useToastStore";
 import { useWorkflowsStore } from "@/stores/useWorkflowsStore";
-import type { AccentColor } from "@/types/core";
+import type { AccentColor, GlassStrength, ThemePreset } from "@/types/core";
 
 const ACCENTS: { id: AccentColor; label: string; swatch: string }[] = [
   { id: "sky", label: "Sky", swatch: "bg-sky-400" },
   { id: "emerald", label: "Emerald", swatch: "bg-emerald-400" },
   { id: "amber", label: "Amber", swatch: "bg-amber-400" },
   { id: "violet", label: "Violet", swatch: "bg-violet-400" },
+];
+
+const THEMES: { id: ThemePreset; label: string; swatch: string }[] = [
+  { id: "midnight", label: "Midnight Glass", swatch: "bg-zinc-900" },
+  { id: "ocean", label: "Deep Ocean", swatch: "bg-cyan-950" },
+  { id: "obsidian", label: "Forest Obsidian", swatch: "bg-emerald-950" },
+  { id: "amethyst", label: "Dusk Amethyst", swatch: "bg-violet-950" },
+  { id: "slate", label: "Frost Slate", swatch: "bg-slate-700" },
+];
+
+const GLASS_LEVELS: { id: GlassStrength; label: string }[] = [
+  { id: "clear", label: "Clear (More Transparent)" },
+  { id: "balanced", label: "Balanced" },
+  { id: "frosted", label: "Frosted (More Blur)" },
 ];
 
 type SettingsTab = "appearance" | "dashboard" | "ai" | "behavior" | "storage";
@@ -139,6 +153,59 @@ export function SettingsPage() {
               </CardHeader>
               <CardContent className="space-y-5">
                 <div className="space-y-2">
+                  <div className="text-xs font-medium text-zinc-300">
+                    Glass Theme Preset
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {THEMES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() =>
+                          void updateSettings({ themePreset: t.id })
+                        }
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
+                          settings.themePreset === t.id
+                            ? "border-[var(--fd-accent-border)] bg-[var(--fd-accent-soft)] text-zinc-50"
+                            : "border-white/[0.09] bg-black/25 text-zinc-400 hover:border-white/[0.18] hover:text-zinc-200"
+                        )}
+                      >
+                        <span
+                          className={`h-3 w-3 rounded-full border border-white/20 ${t.swatch}`}
+                        />
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-white/[0.08] pt-4">
+                  <div className="text-xs font-medium text-zinc-300">
+                    Glass Translucency
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {GLASS_LEVELS.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() =>
+                          void updateSettings({ glassStrength: g.id })
+                        }
+                        className={cn(
+                          "rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                          settings.glassStrength === g.id
+                            ? "border-[var(--fd-accent-border)] bg-[var(--fd-accent-soft)] text-zinc-50"
+                            : "border-white/[0.09] bg-black/25 text-zinc-400 hover:border-white/[0.18] hover:text-zinc-200"
+                        )}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t border-white/[0.08] pt-4">
                   <div className="text-xs font-medium text-zinc-300">
                     Accent Color
                   </div>
@@ -286,6 +353,24 @@ export function SettingsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      Minimize to System Tray on Close
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Keep FlowDeck running quietly in the Windows notification tray when closing the window.
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings.minimizeToTray}
+                    onCheckedChange={(minimizeToTray) =>
+                      void updateSettings({ minimizeToTray })
+                    }
+                    ariaLabel="Toggle minimize to system tray"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between border-t border-white/[0.08] pt-4">
                   <div>
                     <div className="text-sm font-medium text-zinc-200">
                       Confirm destructive actions

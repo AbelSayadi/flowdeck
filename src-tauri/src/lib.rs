@@ -2,7 +2,9 @@ mod commands;
 mod db;
 mod models;
 
-use tauri::Manager;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Manager, WindowEvent};
 
 use crate::db::Database;
 
@@ -25,7 +27,74 @@ pub fn run() {
                 }
             }
 
+            let show_i = MenuItem::with_id(app, "show", "Show FlowDeck", true, None::<&str>)?;
+            let hide_i = MenuItem::with_id(app, "hide", "Hide to Tray", true, None::<&str>)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Quit FlowDeck", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
+
+            let mut tray_builder = TrayIconBuilder::with_id("flowdeck-tray")
+                .tooltip("FlowDeck — Running in Background")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.show();
+                            let _ = w.unminimize();
+                            let _ = w.set_focus();
+                        }
+                    }
+                    "hide" => {
+                        if let Some(w) = app.get_webview_window("main") {
+                            let _ = w.hide();
+                        }
+                    }
+                    "quit" => {
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(w) = app.get_webview_window("main") {
+                            if w.is_visible().unwrap_or(false) {
+                                let _ = w.hide();
+                            } else {
+                                let _ = w.show();
+                                let _ = w.unminimize();
+                                let _ = w.set_focus();
+                            }
+                        }
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _ = tray_builder.build(app)?;
+
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let minimize_to_tray = window
+                    .app_handle()
+                    .try_state::<Database>()
+                    .and_then(|db| db.conn.lock().ok().and_then(|c| commands::read_settings_inner(&c).ok()))
+                    .map(|s| s.minimize_to_tray)
+                    .unwrap_or(true);
+
+                if minimize_to_tray {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
@@ -115,6 +184,17 @@ pub fn run() {
             commands::phase7::probe_mcp_server,
             commands::phase8::backup_database,
             commands::phase8::restore_database,
+            commands::widgets::list_widget_instances,
+            commands::widgets::create_widget_instance,
+            commands::widgets::update_widget_instance,
+            commands::widgets::reorder_widget_instances,
+            commands::widgets::delete_widget_instance,
+            commands::widgets::list_custom_widgets,
+            commands::widgets::create_custom_widget,
+            commands::widgets::update_custom_widget,
+            commands::widgets::delete_custom_widget,
+            commands::widgets::hide_to_tray,
+            commands::widgets::quit_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -128,6 +208,7 @@ mod tests {
     use super::commands::phase6::*;
     use super::commands::phase7::*;
     use super::commands::phase8::*;
+    use super::commands::widgets::*;
     use super::commands::*;
     use super::db::Database;
     use super::models::*;
@@ -574,5 +655,42 @@ mod tests {
 
         drop(db);
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn widgets_v8_instances_and_custom_widgets_persist() {
+        let db = Database::open_in_memory().expect("open db");
+        let conn = db.conn.lock().unwrap();
+
+        let personal = list_widget_instances_inner(&conn, "ws-personal").expect("list seeded");
+        assert!(personal.len() >= 4);
+
+        let added = create_widget_instance_inner(
+            &conn,
+            CreateWidgetInstanceInput {
+                workspace_id: "ws-personal".to_string(),
+                widget_type: "countdown".to_string(),
+                title: "Launch Day".to_string(),
+                span: 1,
+                accent: "violet".to_string(),
+                config: serde_json::json!({ "targetDate": "2026-12-31" }),
+            },
+        )
+        .expect("create widget instance");
+        assert_eq!(added.title, "Launch Day");
+
+        let custom = create_custom_widget_inner(
+            &conn,
+            CreateCustomWidgetInput {
+                name: "Mini Meter".to_string(),
+                description: "Custom HTML widget".to_string(),
+                category: "Custom".to_string(),
+                html: "<div>Hello Widget</div>".to_string(),
+                default_span: 1,
+            },
+        )
+        .expect("create custom widget");
+        assert_eq!(list_custom_widgets_inner(&conn).unwrap().len(), 1);
+        assert_eq!(custom.name, "Mini Meter");
     }
 }

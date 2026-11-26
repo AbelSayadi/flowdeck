@@ -12,6 +12,7 @@ import {
   AppSettingsSchema,
   CommandOutputSchema,
   CreateAgentProfileInputSchema,
+  CreateCustomWidgetInputSchema,
   CreateIdeaInputSchema,
   CreateLauncherItemInputSchema,
   CreateMcpServerInputSchema,
@@ -19,8 +20,10 @@ import {
   CreateNoteInputSchema,
   CreateSessionInputSchema,
   CreateTriggerInputSchema,
+  CreateWidgetInstanceInputSchema,
   CreateWorkflowInputSchema,
   CreateWorkspaceInputSchema,
+  CustomWidgetSchema,
   DashboardWidgetConfigSchema,
   FileSearchInputSchema,
   FileSearchResultSchema,
@@ -38,12 +41,15 @@ import {
   SystemSnapshotSchema,
   TemplateCreationResultSchema,
   UpdateAiProviderInputSchema,
+  UpdateCustomWidgetInputSchema,
   UpdateIdeaInputSchema,
   UpdateLauncherItemInputSchema,
   UpdateNoteInputSchema,
   UpdateSessionInputSchema,
+  UpdateWidgetInstanceInputSchema,
   UpdateWorkflowInputSchema,
   UpdateWorkspaceInputSchema,
+  WidgetInstanceSchema,
   WorkflowRunSchema,
   WorkflowSchema,
   WorkflowTriggerSchema,
@@ -60,6 +66,7 @@ import {
   type AppSettings,
   type CommandOutput,
   type CreateAgentProfileInput,
+  type CreateCustomWidgetInput,
   type CreateIdeaInput,
   type CreateLauncherItemInput,
   type CreateMcpServerInput,
@@ -67,8 +74,10 @@ import {
   type CreateNoteInput,
   type CreateSessionInput,
   type CreateTriggerInput,
+  type CreateWidgetInstanceInput,
   type CreateWorkflowInput,
   type CreateWorkspaceInput,
+  type CustomWidget,
   type DashboardWidgetConfig,
   type FileSearchInput,
   type FileSearchResult,
@@ -87,12 +96,15 @@ import {
   type SystemSnapshot,
   type TemplateCreationResult,
   type UpdateAiProviderInput,
+  type UpdateCustomWidgetInput,
   type UpdateIdeaInput,
   type UpdateLauncherItemInput,
   type UpdateNoteInput,
   type UpdateSessionInput,
+  type UpdateWidgetInstanceInput,
   type UpdateWorkflowInput,
   type UpdateWorkspaceInput,
+  type WidgetInstance,
   type Workflow,
   type WorkflowRun,
   type WorkflowTrigger,
@@ -622,5 +634,70 @@ export const api = {
 
   async restoreDatabase(backupPath: string): Promise<void> {
     await invoke("restore_database", { backupPath });
+  },
+
+  async listWidgetInstances(workspaceId: string): Promise<WidgetInstance[]> {
+    const res = await invoke("list_widget_instances", { workspaceId });
+    return z.array(WidgetInstanceSchema).parse(res);
+  },
+
+  async createWidgetInstance(
+    input: CreateWidgetInstanceInput
+  ): Promise<WidgetInstance> {
+    const valid = CreateWidgetInstanceInputSchema.parse(input);
+    const res = await invoke("create_widget_instance", { input: valid });
+    return WidgetInstanceSchema.parse(res);
+  },
+
+  async updateWidgetInstance(
+    input: UpdateWidgetInstanceInput
+  ): Promise<WidgetInstance> {
+    const valid = UpdateWidgetInstanceInputSchema.parse(input);
+    const res = await invoke("update_widget_instance", { input: valid });
+    return WidgetInstanceSchema.parse(res);
+  },
+
+  async reorderWidgetInstances(
+    workspaceId: string,
+    orderedIds: string[]
+  ): Promise<void> {
+    await invoke("reorder_widget_instances", { workspaceId, orderedIds });
+  },
+
+  async deleteWidgetInstance(id: string): Promise<void> {
+    await invoke("delete_widget_instance", { id });
+  },
+
+  async listCustomWidgets(): Promise<CustomWidget[]> {
+    const res = await invoke("list_custom_widgets");
+    return z.array(CustomWidgetSchema).parse(res);
+  },
+
+  async createCustomWidget(
+    input: CreateCustomWidgetInput
+  ): Promise<CustomWidget> {
+    const valid = CreateCustomWidgetInputSchema.parse(input);
+    const res = await invoke("create_custom_widget", { input: valid });
+    return CustomWidgetSchema.parse(res);
+  },
+
+  async updateCustomWidget(
+    input: UpdateCustomWidgetInput
+  ): Promise<CustomWidget> {
+    const valid = UpdateCustomWidgetInputSchema.parse(input);
+    const res = await invoke("update_custom_widget", { input: valid });
+    return CustomWidgetSchema.parse(res);
+  },
+
+  async deleteCustomWidget(id: string): Promise<void> {
+    await invoke("delete_custom_widget", { id });
+  },
+
+  async hideToTray(): Promise<void> {
+    await invoke("hide_to_tray");
+  },
+
+  async quitApp(): Promise<void> {
+    await invoke("quit_app");
   },
 };

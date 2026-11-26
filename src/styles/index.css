@@ -6,6 +6,14 @@
     --fd-accent: #38bdf8;
     --fd-accent-soft: rgba(56, 189, 248, 0.16);
     --fd-accent-border: rgba(56, 189, 248, 0.38);
+
+    --fd-shell-rgb: 10, 11, 16;
+    --fd-sidebar-rgb: 12, 13, 19;
+    --fd-card-rgb: 255, 255, 255;
+    --fd-shell-alpha: 0.56;
+    --fd-sidebar-alpha: 0.52;
+    --fd-card-alpha: 0.048;
+    --fd-blur: 24px;
   }
 
   :root[data-accent="sky"] {
@@ -13,23 +21,62 @@
     --fd-accent-soft: rgba(56, 189, 248, 0.16);
     --fd-accent-border: rgba(56, 189, 248, 0.38);
   }
-
   :root[data-accent="emerald"] {
     --fd-accent: #34d399;
     --fd-accent-soft: rgba(52, 211, 153, 0.16);
     --fd-accent-border: rgba(52, 211, 153, 0.38);
   }
-
   :root[data-accent="amber"] {
     --fd-accent: #fbbf24;
     --fd-accent-soft: rgba(251, 191, 36, 0.16);
     --fd-accent-border: rgba(251, 191, 36, 0.38);
   }
-
   :root[data-accent="violet"] {
     --fd-accent: #a78bfa;
     --fd-accent-soft: rgba(167, 139, 250, 0.16);
     --fd-accent-border: rgba(167, 139, 250, 0.38);
+  }
+
+  /* Theme Presets */
+  :root[data-theme="midnight"] {
+    --fd-shell-rgb: 10, 11, 16;
+    --fd-sidebar-rgb: 12, 13, 19;
+  }
+  :root[data-theme="ocean"] {
+    --fd-shell-rgb: 7, 22, 34;
+    --fd-sidebar-rgb: 6, 18, 29;
+  }
+  :root[data-theme="obsidian"] {
+    --fd-shell-rgb: 8, 20, 16;
+    --fd-sidebar-rgb: 7, 17, 13;
+  }
+  :root[data-theme="amethyst"] {
+    --fd-shell-rgb: 17, 12, 28;
+    --fd-sidebar-rgb: 14, 10, 24;
+  }
+  :root[data-theme="slate"] {
+    --fd-shell-rgb: 24, 28, 36;
+    --fd-sidebar-rgb: 20, 24, 32;
+  }
+
+  /* Translucency Levels */
+  :root[data-glass="clear"] {
+    --fd-shell-alpha: 0.38;
+    --fd-sidebar-alpha: 0.36;
+    --fd-card-alpha: 0.04;
+    --fd-blur: 18px;
+  }
+  :root[data-glass="balanced"] {
+    --fd-shell-alpha: 0.56;
+    --fd-sidebar-alpha: 0.52;
+    --fd-card-alpha: 0.05;
+    --fd-blur: 24px;
+  }
+  :root[data-glass="frosted"] {
+    --fd-shell-alpha: 0.74;
+    --fd-sidebar-alpha: 0.72;
+    --fd-card-alpha: 0.065;
+    --fd-blur: 34px;
   }
 
   html,
@@ -46,60 +93,57 @@
     width: 7px;
     height: 7px;
   }
-
   ::-webkit-scrollbar-track {
     background: transparent;
   }
-
   ::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.14);
     border-radius: 9999px;
   }
-
   ::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.24);
   }
 }
 
 .fd-glass-shell {
-  background: rgba(10, 11, 16, 0.56);
-  backdrop-filter: blur(28px) saturate(160%);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  background: rgba(var(--fd-shell-rgb), var(--fd-shell-alpha));
+  backdrop-filter: blur(var(--fd-blur)) saturate(165%);
+  -webkit-backdrop-filter: blur(var(--fd-blur)) saturate(165%);
 }
 
 .fd-glass-sidebar {
-  background: rgba(12, 13, 19, 0.52);
-  backdrop-filter: blur(32px) saturate(170%);
-  -webkit-backdrop-filter: blur(32px) saturate(170%);
+  background: rgba(var(--fd-sidebar-rgb), var(--fd-sidebar-alpha));
+  backdrop-filter: blur(calc(var(--fd-blur) + 6px)) saturate(175%);
+  -webkit-backdrop-filter: blur(calc(var(--fd-blur) + 6px)) saturate(175%);
 }
 
 .fd-glass-topbar {
-  background: rgba(12, 13, 19, 0.42);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  background: rgba(var(--fd-sidebar-rgb), calc(var(--fd-sidebar-alpha) - 0.08));
+  backdrop-filter: blur(var(--fd-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--fd-blur)) saturate(160%);
 }
 
 .fd-glass-card {
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  background: rgba(var(--fd-card-rgb), var(--fd-card-alpha));
+  border: 1px solid rgba(255, 255, 255, 0.095);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
   box-shadow:
     0 8px 30px rgba(0, 0, 0, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.085);
 }
 
 .fd-glass-dialog {
-  background: rgba(18, 19, 26, 0.78);
+  background: rgba(var(--fd-shell-rgb), 0.82);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(32px) saturate(170%);
-  -webkit-backdrop-filter: blur(32px) saturate(170%);
+  backdrop-filter: blur(32px) saturate(175%);
+  -webkit-backdrop-filter: blur(32px) saturate(175%);
   box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.52),
+    0 24px 64px rgba(0, 0, 0, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .fd-glass-well {
   background: rgba(0, 0, 0, 0.24);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.075);
 }

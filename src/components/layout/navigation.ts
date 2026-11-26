@@ -4,6 +4,7 @@ import {
   GitBranch,
   History,
   LayoutDashboard,
+  LayoutGrid,
   Lightbulb,
   Puzzle,
   Settings,
@@ -21,6 +22,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: "core" },
+  { id: "widgets", label: "Widgets", icon: LayoutGrid, section: "core" },
   {
     id: "workspaces",
     label: "Workspaces",

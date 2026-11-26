@@ -70,11 +70,16 @@ const DEFAULT_SETTINGS: AppSettings = {
   clock24h: true,
   confirmDestructive: true,
   activeWorkspaceId: "ws-personal",
+  themePreset: "midnight",
+  glassStrength: "balanced",
+  minimizeToTray: true,
 };
 
 function applyThemeAttributes(settings: AppSettings) {
   if (typeof document !== "undefined") {
     document.documentElement.setAttribute("data-accent", settings.accentColor);
+    document.documentElement.setAttribute("data-theme", settings.themePreset);
+    document.documentElement.setAttribute("data-glass", settings.glassStrength);
   }
 }
 
