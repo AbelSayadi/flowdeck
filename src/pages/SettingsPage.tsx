@@ -1,0 +1,381 @@
+import {
+  Download,
+  Palette,
+  RotateCcw,
+  Shield,
+  Sliders,
+  HardDrive,
+} from "lucide-react";
+import { useState } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/Dialog";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Switch } from "@/components/ui/Switch";
+import { cn, formatBytes } from "@/lib/cn";
+import { api } from "@/lib/tauri";
+import { useAppStore } from "@/stores/useAppStore";
+import type { AccentColor } from "@/types/core";
+
+const ACCENTS: { id: AccentColor; label: string; swatch: string }[] = [
+  { id: "sky", label: "Sky", swatch: "bg-sky-400" },
+  { id: "emerald", label: "Emerald", swatch: "bg-emerald-400" },
+  { id: "amber", label: "Amber", swatch: "bg-amber-400" },
+  { id: "violet", label: "Violet", swatch: "bg-violet-400" },
+];
+
+type SettingsTab = "appearance" | "dashboard" | "behavior" | "storage";
+
+export function SettingsPage() {
+  const settings = useAppStore((s) => s.settings);
+  const layout = useAppStore((s) => s.layout);
+  const storageInfo = useAppStore((s) => s.storageInfo);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const resetSettings = useAppStore((s) => s.resetSettings);
+  const saveLayout = useAppStore((s) => s.saveLayout);
+  const resetLayout = useAppStore((s) => s.resetLayout);
+  const refreshActivity = useAppStore((s) => s.refreshActivity);
+
+  const [tab, setTab] = useState<SettingsTab>("appearance");
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+
+  const handleExport = async () => {
+    try {
+      const data = await api.exportLocalData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `flowdeck-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setExportStatus("Exported local data snapshot as JSON.");
+      await refreshActivity();
+    } catch (err) {
+      setExportStatus(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Settings"
+        description="Configure FlowDeck's appearance, dashboard defaults, behavior, and local storage."
+      />
+
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[200px_1fr]">
+        <nav className="space-y-1">
+          {[
+            { id: "appearance" as const, label: "Appearance", icon: Palette },
+            { id: "dashboard" as const, label: "Dashboard", icon: Sliders },
+            { id: "behavior" as const, label: "Behavior", icon: Shield },
+            { id: "storage" as const, label: "Storage & Data", icon: HardDrive },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
+                  active
+                    ? "border border-[var(--fd-accent-border)] bg-[var(--fd-accent-soft)] text-zinc-50"
+                    : "border border-transparent text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {item.label}
+              </button>
+            );
+          })}
+
+          <div className="pt-3">
+            <div className="px-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-600">
+              Later Phases
+            </div>
+            {["Modules (P2)", "Shortcuts (P3)", "AI Providers (P5)"].map(
+              (label) => (
+                <div
+                  key={label}
+                  className="px-3 py-1.5 text-xs text-zinc-600"
+                >
+                  {label}
+                </div>
+              )
+            )}
+          </div>
+        </nav>
+
+        <div className="space-y-4">
+          {tab === "appearance" && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Appearance</CardTitle>
+                  <CardDescription>
+                    Dark theme is enabled by default. Choose your accent color and layout density.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="space-y-2">
+                  <div className="text-xs font-medium text-zinc-300">
+                    Accent Color
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {ACCENTS.map((accent) => (
+                      <button
+                        key={accent.id}
+                        type="button"
+                        onClick={() =>
+                          void updateSettings({ accentColor: accent.id })
+                        }
+                        className={cn(
+                          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
+                          settings.accentColor === accent.id
+                            ? "border-[var(--fd-accent-border)] bg-[var(--fd-accent-soft)] text-zinc-50"
+                            : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                        )}
+                      >
+                        <span
+                          className={`h-2.5 w-2.5 rounded-full ${accent.swatch}`}
+                        />
+                        {accent.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-zinc-800/70 pt-4">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      Compact spacing
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Reduce outer content padding to fit more information on screen.
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings.compactMode}
+                    onCheckedChange={(compactMode) =>
+                      void updateSettings({ compactMode })
+                    }
+                    ariaLabel="Toggle compact spacing"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between border-t border-zinc-800/70 pt-4">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      Collapse sidebar
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Show icons only in the navigation sidebar (toggle anytime with Ctrl+B).
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings.sidebarCollapsed}
+                    onCheckedChange={(sidebarCollapsed) =>
+                      void updateSettings({ sidebarCollapsed })
+                    }
+                    ariaLabel="Toggle sidebar collapsed"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {tab === "dashboard" && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Dashboard Preferences</CardTitle>
+                  <CardDescription>
+                    Control clock display and visible widgets for the active workspace.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      24-hour clock
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Display time in 24-hour format in the Clock & Focus widget.
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings.clock24h}
+                    onCheckedChange={(clock24h) =>
+                      void updateSettings({ clock24h })
+                    }
+                    ariaLabel="Toggle 24-hour clock"
+                  />
+                </div>
+
+                <div className="space-y-2 border-t border-zinc-800/70 pt-4">
+                  <div className="text-xs font-medium text-zinc-300">
+                    Active Workspace Widgets
+                  </div>
+                  {layout.map((widget) => (
+                    <div
+                      key={widget.id}
+                      className="flex items-center justify-between rounded-lg border border-zinc-800/70 bg-zinc-950/60 px-3 py-2 text-xs"
+                    >
+                      <span className="font-mono text-zinc-300">{widget.id}</span>
+                      <Switch
+                        checked={widget.visible}
+                        onCheckedChange={(visible) => {
+                          const next = layout.map((w) =>
+                            w.id === widget.id ? { ...w, visible } : w
+                          );
+                          void saveLayout(next);
+                        }}
+                        ariaLabel={`Toggle ${widget.id} visibility`}
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="border-t border-zinc-800/70 pt-4">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void resetLayout()}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset Active Workspace Layout
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {tab === "behavior" && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Application Behavior</CardTitle>
+                  <CardDescription>
+                    Safety and confirmation preferences.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      Confirm destructive actions
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Ask before deleting ideas, workspaces, or clearing activity logs.
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings.confirmDestructive}
+                    onCheckedChange={(confirmDestructive) =>
+                      void updateSettings({ confirmDestructive })
+                    }
+                    ariaLabel="Toggle confirm destructive actions"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between border-t border-zinc-800/70 pt-4">
+                  <div>
+                    <div className="text-sm font-medium text-zinc-200">
+                      Reset all preferences
+                    </div>
+                    <div className="text-xs text-zinc-500">
+                      Restore default accent, layout density, and behavior settings.
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => setConfirmReset(true)}
+                  >
+                    Reset Settings
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {tab === "storage" && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Local Storage & Data</CardTitle>
+                  <CardDescription>
+                    All data stays on your computer in a local SQLite database. No cloud sync or telemetry.
+                  </CardDescription>
+                </div>
+                <Badge variant="success">Local-first</Badge>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3.5 text-xs">
+                  <div className="flex justify-between gap-4">
+                    <span className="text-zinc-500">Database Path</span>
+                    <span className="truncate font-mono text-zinc-200">
+                      {storageInfo?.dbPath ?? "—"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <span className="text-zinc-500">Database Size</span>
+                    <span className="font-mono text-zinc-200">
+                      {formatBytes(storageInfo?.dbSizeBytes ?? 0)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <span className="text-zinc-500">Stored Records</span>
+                    <span className="font-mono text-zinc-200">
+                      {storageInfo
+                        ? `${storageInfo.workspaceCount} workspaces · ${storageInfo.ideaCount} ideas · ${storageInfo.activityCount} activity`
+                        : "—"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => void handleExport()}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export Local Data (JSON)
+                  </Button>
+                  {exportStatus && (
+                    <span className="text-xs text-zinc-400">{exportStatus}</span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        onConfirm={() => void resetSettings()}
+        title="Reset preferences to defaults?"
+        description="Your workspaces, ideas, and activity history will not be deleted."
+        confirmLabel="Reset"
+      />
+    </div>
+  );
+}

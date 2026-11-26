@@ -1,0 +1,200 @@
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use chrono::Utc;
+use rusqlite::{params, Connection};
+use uuid::Uuid;
+
+use crate::models::{default_dashboard_widgets, AppSettings};
+
+pub struct Database {
+    pub conn: Mutex<Connection>,
+    pub path: Option<PathBuf>,
+}
+
+impl Database {
+    pub fn open(path: PathBuf) -> Result<Self, String> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed to create app data directory: {e}"))?;
+        }
+        let conn = Connection::open(&path)
+            .map_err(|e| format!("Failed to open SQLite database: {e}"))?;
+        conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")
+            .map_err(|e| format!("Failed to configure SQLite pragmas: {e}"))?;
+        run_migrations(&conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+            path: Some(path),
+        })
+    }
+
+    #[cfg(test)]
+    pub fn open_in_memory() -> Result<Self, String> {
+        let conn = Connection::open_in_memory()
+            .map_err(|e| format!("Failed to open in-memory SQLite database: {e}"))?;
+        conn.execute_batch("PRAGMA foreign_keys = ON;")
+            .map_err(|e| format!("Failed to configure SQLite pragmas: {e}"))?;
+        run_migrations(&conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+            path: None,
+        })
+    }
+}
+
+pub fn now_iso() -> String {
+    Utc::now().to_rfc3339()
+}
+
+pub fn log_activity(
+    conn: &Connection,
+    action: &str,
+    category: &str,
+    details: &str,
+) -> Result<(), String> {
+    let id = Uuid::new_v4().to_string();
+    let now = now_iso();
+    conn.execute(
+        "INSERT INTO activity_history (id, action, category, details, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![id, action, category, details, now],
+    )
+    .map_err(|e| format!("Failed to record activity: {e}"))?;
+    Ok(())
+}
+
+fn run_migrations(conn: &Connection) -> Result<(), String> {
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+            version INTEGER PRIMARY KEY,
+            applied_at TEXT NOT NULL
+        )",
+        [],
+    )
+    .map_err(|e| format!("Failed to create schema_migrations table: {e}"))?;
+
+    let applied: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 1)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 1: {e}"))?;
+
+    if !applied {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS workspaces (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                color TEXT NOT NULL DEFAULT 'sky',
+                is_default INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS workspace_layouts (
+                workspace_id TEXT PRIMARY KEY,
+                widgets_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS ideas (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                category TEXT NOT NULL DEFAULT 'General',
+                status TEXT NOT NULL DEFAULT 'idea',
+                is_dev_task INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS activity_history (
+                id TEXT PRIMARY KEY,
+                action TEXT NOT NULL,
+                category TEXT NOT NULL,
+                details TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_ideas_status ON ideas(status);
+            CREATE INDEX IF NOT EXISTS idx_activity_created_at ON activity_history(created_at DESC);",
+        )
+        .map_err(|e| format!("Failed to apply migration 1: {e}"))?;
+
+        let now = now_iso();
+        conn.execute(
+            "INSERT OR IGNORE INTO workspaces (id, name, description, color, is_default, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                "ws-personal",
+                "Personal",
+                "Everyday personal tools, quick notes, and ideas.",
+                "sky",
+                1,
+                &now,
+                &now
+            ],
+        )
+        .map_err(|e| format!("Failed to seed Personal workspace: {e}"))?;
+
+        conn.execute(
+            "INSERT OR IGNORE INTO workspaces (id, name, description, color, is_default, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                "ws-development",
+                "Development",
+                "Coding projects, utilities, and module experiments.",
+                "emerald",
+                0,
+                &now,
+                &now
+            ],
+        )
+        .map_err(|e| format!("Failed to seed Development workspace: {e}"))?;
+
+        let default_widgets_json = serde_json::to_string(&default_dashboard_widgets())
+            .map_err(|e| format!("Failed to serialize default layout: {e}"))?;
+
+        for ws_id in ["ws-personal", "ws-development"] {
+            conn.execute(
+                "INSERT OR IGNORE INTO workspace_layouts (workspace_id, widgets_json, updated_at)
+                 VALUES (?1, ?2, ?3)",
+                params![ws_id, &default_widgets_json, &now],
+            )
+            .map_err(|e| format!("Failed to seed workspace layout: {e}"))?;
+        }
+
+        let default_settings_json = serde_json::to_string(&AppSettings::default())
+            .map_err(|e| format!("Failed to serialize default settings: {e}"))?;
+        conn.execute(
+            "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('app_settings', ?1, ?2)",
+            params![default_settings_json, &now],
+        )
+        .map_err(|e| format!("Failed to seed default settings: {e}"))?;
+
+        log_activity(
+            conn,
+            "Initialized local database",
+            "system",
+            "Created FlowDeck SQLite schema (migration v1).",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (1, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 1: {e}"))?;
+    }
+
+    Ok(())
+}

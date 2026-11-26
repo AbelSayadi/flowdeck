@@ -3,6 +3,33 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --fd-accent: #38bdf8;
+    --fd-accent-soft: rgba(56, 189, 248, 0.14);
+    --fd-accent-border: rgba(56, 189, 248, 0.35);
+  }
+
+  :root[data-accent="sky"] {
+    --fd-accent: #38bdf8;
+    --fd-accent-soft: rgba(56, 189, 248, 0.14);
+    --fd-accent-border: rgba(56, 189, 248, 0.35);
+  }
+
+  :root[data-accent="emerald"] {
+    --fd-accent: #34d399;
+    --fd-accent-soft: rgba(52, 211, 153, 0.14);
+    --fd-accent-border: rgba(52, 211, 153, 0.35);
+  }
+
+  :root[data-accent="amber"] {
+    --fd-accent: #fbbf24;
+    --fd-accent-soft: rgba(251, 191, 36, 0.14);
+    --fd-accent-border: rgba(251, 191, 36, 0.35);
+  }
+
+  :root[data-accent="violet"] {
+    --fd-accent: #a78bfa;
+    --fd-accent-soft: rgba(167, 139, 250, 0.14);
+    --fd-accent-border: rgba(167, 139, 250, 0.35);
   }
 
   html,
@@ -10,5 +37,26 @@
   #root {
     height: 100%;
     margin: 0;
+    background-color: #09090b;
+    color: #f4f4f5;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #27272a;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3f3f46;
   }
 }
