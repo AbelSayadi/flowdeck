@@ -241,7 +241,7 @@ pub fn get_widget_instance(
 }
 
 #[tauri::command]
-pub fn open_floating_widget(
+pub async fn open_floating_widget(
     app: AppHandle,
     widget_id: String,
     title: String,
@@ -262,12 +262,15 @@ pub fn open_floating_widget(
     let url = WebviewUrl::App(format!("index.html?widget={widget_id}").into());
     let win = WebviewWindowBuilder::new(&app, &label, url)
         .title(format!("FlowDeck — {title}"))
-        .inner_size(400.0, 340.0)
-        .min_inner_size(300.0, 220.0)
+        .inner_size(380.0, 380.0)
+        .min_inner_size(280.0, 220.0)
+        .center()
         .always_on_top(true)
         .transparent(true)
         .decorations(false)
+        .shadow(true)
         .resizable(true)
+        .disable_drag_drop_handler()
         .build()
         .map_err(|e| format!("Failed opening floating widget window: {e}"))?;
 

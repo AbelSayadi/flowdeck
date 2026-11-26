@@ -55,6 +55,11 @@ export function FloatingWidgetView({ widgetId }: { widgetId: string }) {
     <div className="fd-glass-shell flex h-screen w-screen flex-col overflow-hidden rounded-2xl border border-white/[0.12] text-zinc-100">
       <div
         data-tauri-drag-region
+        onMouseDown={(e) => {
+          if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
+            void getCurrentWindow().startDragging();
+          }
+        }}
         className="fd-glass-topbar flex h-10 shrink-0 cursor-move items-center justify-between border-b border-white/[0.08] px-3 select-none"
       >
         <div

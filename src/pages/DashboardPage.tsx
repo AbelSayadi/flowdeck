@@ -11,7 +11,7 @@ import {
   Square,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Dialog } from "@/components/ui/Dialog";
@@ -50,6 +50,10 @@ export function DashboardPage() {
   const [focusedWidgetId, setFocusedWidgetId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [dragCursor, setDragCursor] = useState<{ x: number; y: number } | null>(
+    null
+  );
+  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   useEffect(() => {
     void loadForWorkspace(activeWorkspaceId);
@@ -68,25 +72,72 @@ export function DashboardPage() {
     void reorderInstances(activeWorkspaceId, ordered);
   };
 
-  const handleDropOnWidget = (targetId: string) => {
-    if (!draggedId || draggedId === targetId) {
+  const startPointerDrag = (
+    e: React.PointerEvent<HTMLDivElement>,
+    instId: string
+  ) => {
+    if (e.button !== 0) return;
+    const targetEl = e.target as HTMLElement;
+    if (targetEl.closest("button, select, input, textarea, a")) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let active = false;
+    let currentOver: string | null = null;
+
+    const findHoverCard = (x: number, y: number): string | null => {
+      for (const [id, el] of cardRefs.current.entries()) {
+        if (id === instId) continue;
+        const rect = el.getBoundingClientRect();
+        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+          return id;
+        }
+      }
+      return null;
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+        active = true;
+        setDraggedId(instId);
+        document.body.style.userSelect = "none";
+      }
+      setDragCursor({ x: ev.clientX, y: ev.clientY });
+      const hovered = findHoverCard(ev.clientX, ev.clientY);
+      if (hovered !== currentOver) {
+        currentOver = hovered;
+        setDragOverId(hovered);
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      document.body.style.userSelect = "";
       setDraggedId(null);
       setDragOverId(null);
-      return;
-    }
-    const ordered = instances.map((w) => w.id);
-    const fromIdx = ordered.indexOf(draggedId);
-    const toIdx = ordered.indexOf(targetId);
-    if (fromIdx === -1 || toIdx === -1) {
-      setDraggedId(null);
-      setDragOverId(null);
-      return;
-    }
-    const [moved] = ordered.splice(fromIdx, 1);
-    ordered.splice(toIdx, 0, moved);
-    setDraggedId(null);
-    setDragOverId(null);
-    void reorderInstances(activeWorkspaceId, ordered);
+      setDragCursor(null);
+    };
+
+    const onUp = () => {
+      if (active && currentOver && currentOver !== instId) {
+        const ordered = instances.map((w) => w.id);
+        const fromIdx = ordered.indexOf(instId);
+        const toIdx = ordered.indexOf(currentOver);
+        if (fromIdx !== -1 && toIdx !== -1) {
+          const [moved] = ordered.splice(fromIdx, 1);
+          ordered.splice(toIdx, 0, moved);
+          void reorderInstances(activeWorkspaceId, ordered);
+        }
+      }
+      cleanup();
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const handleDetachWidget = async (inst: WidgetInstance) => {
@@ -167,48 +218,30 @@ export function DashboardPage() {
             const meta = getBuiltInWidgetMeta(inst.widgetType);
             const Icon = meta?.icon;
             return (
-              <Card
+              <div
                 key={inst.id}
-                draggable
-                onDragStart={(e) => {
-                  setDraggedId(inst.id);
-                  e.dataTransfer.effectAllowed = "move";
-                  e.dataTransfer.setData("text/plain", inst.id);
+                ref={(el) => {
+                  if (el) cardRefs.current.set(inst.id, el);
+                  else cardRefs.current.delete(inst.id);
                 }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                  if (draggedId && draggedId !== inst.id) {
-                    setDragOverId(inst.id);
-                  }
-                }}
-                onDragLeave={() => {
-                  if (dragOverId === inst.id) {
-                    setDragOverId(null);
-                  }
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  handleDropOnWidget(inst.id);
-                }}
-                onDragEnd={() => {
-                  setDraggedId(null);
-                  setDragOverId(null);
-                }}
-                className={cn(
-                  "transition-all",
-                  inst.span === 2 && "lg:col-span-2",
-                  WIDGET_ACCENT_STYLES[inst.accent],
-                  draggedId === inst.id && "opacity-55 scale-[0.99]",
-                  dragOverId === inst.id &&
-                    "ring-2 ring-[var(--fd-accent)] border-[var(--fd-accent-border)]"
-                )}
+                className={cn(inst.span === 2 && "lg:col-span-2")}
               >
-                <CardHeader
-                  onDoubleClick={() => setFocusedWidgetId(inst.id)}
-                  className="select-none cursor-grab active:cursor-grabbing"
-                  title="Drag to reorder · Double-click for Focus Mode"
+                <Card
+                  className={cn(
+                    "h-full transition-all",
+                    WIDGET_ACCENT_STYLES[inst.accent],
+                    draggedId === inst.id &&
+                      "opacity-45 scale-[0.985] border-dashed border-[var(--fd-accent-border)]",
+                    dragOverId === inst.id &&
+                      "ring-2 ring-[var(--fd-accent)] border-[var(--fd-accent-border)] scale-[1.01]"
+                  )}
                 >
+                  <CardHeader
+                    onPointerDown={(e) => startPointerDrag(e, inst.id)}
+                    onDoubleClick={() => setFocusedWidgetId(inst.id)}
+                    className="select-none cursor-grab active:cursor-grabbing"
+                    title="Drag header to reorder · Double-click for Focus Mode"
+                  >
                   <CardTitle className="flex items-center gap-2">
                     <GripVertical className="h-3.5 w-3.5 shrink-0 text-zinc-600" />
                     {Icon && (
@@ -317,9 +350,23 @@ export function DashboardPage() {
                     onUpdateConfig={(cfg) => handleUpdateConfig(inst, cfg)}
                   />
                 </CardContent>
-              </Card>
+                </Card>
+              </div>
             );
           })}
+        </div>
+      )}
+
+      {draggedId && dragCursor && (
+        <div
+          className="pointer-events-none fixed z-50 flex items-center gap-2 rounded-xl border border-[var(--fd-accent-border)] bg-zinc-950/90 px-3 py-1.5 text-xs font-medium text-zinc-100 shadow-2xl backdrop-blur-md"
+          style={{
+            left: dragCursor.x + 14,
+            top: dragCursor.y + 14,
+          }}
+        >
+          <GripVertical className="h-3.5 w-3.5 text-[var(--fd-accent)]" />
+          Moving {instances.find((w) => w.id === draggedId)?.title ?? "Widget"}
         </div>
       )}
 

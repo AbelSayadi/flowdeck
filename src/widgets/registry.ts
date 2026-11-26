@@ -5,6 +5,7 @@ import {
   Cpu,
   Flame,
   History,
+  Hourglass,
   Lightbulb,
   Rocket,
   StickyNote,
@@ -33,6 +34,17 @@ export const BUILTIN_WIDGETS: BuiltInWidgetMeta[] = [
     defaultSpan: 1,
     defaultAccent: "sky",
     defaultConfig: { presetMinutes: 25 },
+  },
+  {
+    type: "hourglass_focus",
+    name: "Hourglass Sand Timer",
+    description:
+      "Animated wooden & glass sand clock with falling sand grains and automatic 180° flip & refill.",
+    category: "Focus",
+    icon: Hourglass,
+    defaultSpan: 1,
+    defaultAccent: "amber",
+    defaultConfig: { durationMinutes: 25, autoLoop: true, cycles: 0 },
   },
   {
     type: "todo_list",

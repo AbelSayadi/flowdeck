@@ -24,6 +24,7 @@ import { useAppStore } from "@/stores/useAppStore";
 import { useModulesStore } from "@/stores/useModulesStore";
 import { useWidgetsStore } from "@/stores/useWidgetsStore";
 import type { LauncherItem, WidgetInstance } from "@/types/core";
+import { HourglassWidget } from "@/widgets/HourglassWidget";
 
 interface WidgetRenderProps {
   instance: WidgetInstance;
@@ -552,6 +553,14 @@ export function WidgetRenderer({
     case "clock_focus":
       return (
         <ClockFocusWidget clock24h={settings.clock24h} focused={focused} />
+      );
+    case "hourglass_focus":
+      return (
+        <HourglassWidget
+          instance={instance}
+          focused={focused}
+          onUpdateConfig={onUpdateConfig}
+        />
       );
     case "todo_list":
       return (
