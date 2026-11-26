@@ -37,6 +37,7 @@ export function ActivityPage() {
               className="h-8 w-36 text-xs"
             >
               <option value="all">All categories</option>
+              <option value="ai">AI Assistant</option>
               <option value="workflows">Workflows</option>
               <option value="launcher">Launcher</option>
               <option value="notes">Notes</option>

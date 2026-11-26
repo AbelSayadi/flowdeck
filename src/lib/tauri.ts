@@ -2,6 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { z } from "zod";
 import {
   ActivityEntrySchema,
+  AiConversationSchema,
+  AiMessageSchema,
+  AiOrchestratorResponseSchema,
+  AiProviderViewSchema,
+  AiTaskEntrySchema,
   AppInfoSchema,
   AppSettingsSchema,
   CommandOutputSchema,
@@ -23,6 +28,7 @@ import {
   SessionSnapshotSchema,
   StorageInfoSchema,
   SystemSnapshotSchema,
+  UpdateAiProviderInputSchema,
   UpdateIdeaInputSchema,
   UpdateLauncherItemInputSchema,
   UpdateNoteInputSchema,
@@ -33,6 +39,12 @@ import {
   WorkflowSchema,
   WorkspaceSchema,
   type ActivityEntry,
+  type AiConversation,
+  type AiMessage,
+  type AiOrchestratorResponse,
+  type AiProviderView,
+  type AiTaskEntry,
+  type AiToolCall,
   type AppInfo,
   type AppSettings,
   type CommandOutput,
@@ -55,6 +67,7 @@ import {
   type SessionSnapshot,
   type StorageInfo,
   type SystemSnapshot,
+  type UpdateAiProviderInput,
   type UpdateIdeaInput,
   type UpdateLauncherItemInput,
   type UpdateNoteInput,
@@ -352,5 +365,89 @@ export const api = {
       workingDir: workingDir || null,
     });
     return CommandOutputSchema.parse(res);
+  },
+
+  async listAiProviders(): Promise<AiProviderView[]> {
+    const res = await invoke("list_ai_providers");
+    return z.array(AiProviderViewSchema).parse(res);
+  },
+
+  async updateAiProvider(
+    input: UpdateAiProviderInput
+  ): Promise<AiProviderView> {
+    const valid = UpdateAiProviderInputSchema.parse(input);
+    const res = await invoke("update_ai_provider", { input: valid });
+    return AiProviderViewSchema.parse(res);
+  },
+
+  async setActiveAiProvider(id: string): Promise<AiProviderView[]> {
+    const res = await invoke("set_active_ai_provider", { id });
+    return z.array(AiProviderViewSchema).parse(res);
+  },
+
+  async testAiProvider(id: string): Promise<string> {
+    const res = await invoke("test_ai_provider", { id });
+    return z.string().parse(res);
+  },
+
+  async listAiConversations(): Promise<AiConversation[]> {
+    const res = await invoke("list_ai_conversations");
+    return z.array(AiConversationSchema).parse(res);
+  },
+
+  async createAiConversation(title: string): Promise<AiConversation> {
+    const res = await invoke("create_ai_conversation", { title });
+    return AiConversationSchema.parse(res);
+  },
+
+  async deleteAiConversation(id: string): Promise<void> {
+    await invoke("delete_ai_conversation", { id });
+  },
+
+  async listAiMessages(conversationId: string): Promise<AiMessage[]> {
+    const res = await invoke("list_ai_messages", { conversationId });
+    return z.array(AiMessageSchema).parse(res);
+  },
+
+  async saveAiMessage(input: {
+    conversationId: string;
+    role: string;
+    content: string;
+    plan: string[];
+    toolCalls: AiToolCall[];
+  }): Promise<AiMessage> {
+    const res = await invoke("save_ai_message", { input });
+    return AiMessageSchema.parse(res);
+  },
+
+  async updateAiMessageTools(
+    messageId: string,
+    toolCalls: AiToolCall[]
+  ): Promise<void> {
+    await invoke("update_ai_message_tools", { messageId, toolCalls });
+  },
+
+  async listAiTasks(limit = 100): Promise<AiTaskEntry[]> {
+    const res = await invoke("list_ai_tasks", { limit });
+    return z.array(AiTaskEntrySchema).parse(res);
+  },
+
+  async recordAiTask(input: {
+    conversationId: string;
+    toolName: string;
+    argsJson: string;
+    status: string;
+    resultSummary: string;
+  }): Promise<AiTaskEntry> {
+    const res = await invoke("record_ai_task", { input });
+    return AiTaskEntrySchema.parse(res);
+  },
+
+  async aiOrchestratorTurn(input: {
+    history: { role: string; content: string }[];
+    toolsPrompt: string;
+  }): Promise<AiOrchestratorResponse> {
+    const res = await invoke("ai_orchestrator_turn", { input });
+    return AiOrchestratorResponseSchema.parse(res);
   },
 };

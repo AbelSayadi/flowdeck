@@ -77,6 +77,19 @@ pub fn run() {
             commands::phase4::record_workflow_run,
             commands::phase4::list_workflow_runs,
             commands::phase4::run_approved_command,
+            commands::phase5::list_ai_providers,
+            commands::phase5::update_ai_provider,
+            commands::phase5::set_active_ai_provider,
+            commands::phase5::test_ai_provider,
+            commands::phase5::list_ai_conversations,
+            commands::phase5::create_ai_conversation,
+            commands::phase5::delete_ai_conversation,
+            commands::phase5::list_ai_messages,
+            commands::phase5::save_ai_message,
+            commands::phase5::update_ai_message_tools,
+            commands::phase5::list_ai_tasks,
+            commands::phase5::record_ai_task,
+            commands::phase5::ai_orchestrator_turn,
         ])
         .run(tauri::generate_context!())
         .expect("error while running FlowDeck");
@@ -86,6 +99,7 @@ pub fn run() {
 mod tests {
     use super::commands::phase3::*;
     use super::commands::phase4::*;
+    use super::commands::phase5::*;
     use super::commands::*;
     use super::db::Database;
     use super::models::*;
@@ -329,5 +343,50 @@ mod tests {
 
         let runs = list_workflow_runs_inner(&conn, Some(&wf.id), 10).expect("list runs");
         assert_eq!(runs.len(), 1);
+    }
+
+    #[test]
+    fn phase5_ai_providers_mask_keys_and_parse_orchestrator_json() {
+        let db = Database::open_in_memory().expect("open in-memory db");
+        let conn = db.conn.lock().unwrap();
+
+        let providers = list_ai_providers_inner(&conn).expect("list providers");
+        assert_eq!(providers.len(), 4);
+
+        let updated = update_ai_provider_inner(
+            &conn,
+            UpdateAiProviderInput {
+                id: "provider-gemini".to_string(),
+                base_url: "https://generativelanguage.googleapis.com/v1beta".to_string(),
+                model: "gemini-2.5-flash".to_string(),
+                api_key: Some("AIzaSySuperSecretKey12345".to_string()),
+                clear_api_key: false,
+            },
+        )
+        .expect("update provider");
+        assert!(updated.has_api_key);
+        assert!(!updated.api_key_masked.contains("SuperSecret"));
+
+        let conv = create_ai_conversation_inner(&conn, "Test Session").expect("create conv");
+        save_ai_message_inner(
+            &conn,
+            SaveAiMessageInput {
+                conversation_id: conv.id.clone(),
+                role: "user".to_string(),
+                content: "List my ideas".to_string(),
+                plan: vec![],
+                tool_calls: vec![],
+            },
+        )
+        .expect("save msg");
+        assert_eq!(list_ai_messages_inner(&conn, &conv.id).unwrap().len(), 1);
+
+        let (reply, plan, tools) = parse_orchestrator_output(
+            "```json\n{\"reply\":\"Checking ideas\",\"plan\":[\"List ideas\"],\"toolCalls\":[{\"toolName\":\"list_ideas\",\"args\":{},\"reason\":\"Fetch ideas\"}]}\n```",
+        );
+        assert_eq!(reply, "Checking ideas");
+        assert_eq!(plan, vec!["List ideas"]);
+        assert_eq!(tools.len(), 1);
+        assert_eq!(tools[0].tool_name, "list_ideas");
     }
 }

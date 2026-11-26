@@ -348,3 +348,76 @@ export const CommandOutputSchema = z.object({
   stderr: z.string(),
 });
 export type CommandOutput = z.infer<typeof CommandOutputSchema>;
+
+export const AiProviderViewSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(["ollama", "gemini", "openai", "anthropic"]),
+  baseUrl: z.string(),
+  model: z.string(),
+  hasApiKey: z.boolean(),
+  apiKeyMasked: z.string(),
+  isActive: z.boolean(),
+  updatedAt: z.string(),
+});
+export type AiProviderView = z.infer<typeof AiProviderViewSchema>;
+
+export const UpdateAiProviderInputSchema = z.object({
+  id: z.string().min(1),
+  baseUrl: z.string().trim().min(1),
+  model: z.string().trim().min(1),
+  apiKey: z.string().nullable().default(null),
+  clearApiKey: z.boolean().default(false),
+});
+export type UpdateAiProviderInput = z.infer<typeof UpdateAiProviderInputSchema>;
+
+export const AiConversationSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type AiConversation = z.infer<typeof AiConversationSchema>;
+
+export const AiToolCallSchema = z.object({
+  id: z.string(),
+  toolName: z.string(),
+  args: z.record(z.string(), z.unknown()),
+  reason: z.string(),
+  status: z.string(),
+  resultSummary: z.string().nullable(),
+});
+export type AiToolCall = z.infer<typeof AiToolCallSchema>;
+
+export const AiMessageSchema = z.object({
+  id: z.string(),
+  conversationId: z.string(),
+  role: z.string(),
+  content: z.string(),
+  plan: z.array(z.string()),
+  toolCalls: z.array(AiToolCallSchema),
+  createdAt: z.string(),
+});
+export type AiMessage = z.infer<typeof AiMessageSchema>;
+
+export const AiTaskEntrySchema = z.object({
+  id: z.string(),
+  conversationId: z.string(),
+  toolName: z.string(),
+  argsJson: z.string(),
+  status: z.string(),
+  resultSummary: z.string(),
+  createdAt: z.string(),
+});
+export type AiTaskEntry = z.infer<typeof AiTaskEntrySchema>;
+
+export const AiOrchestratorResponseSchema = z.object({
+  reply: z.string(),
+  plan: z.array(z.string()),
+  toolCalls: z.array(AiToolCallSchema),
+  providerName: z.string(),
+  model: z.string(),
+});
+export type AiOrchestratorResponse = z.infer<
+  typeof AiOrchestratorResponseSchema
+>;

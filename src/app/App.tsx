@@ -1,13 +1,13 @@
-import { Bot, Layers } from "lucide-react";
+import { Layers } from "lucide-react";
 import { useEffect } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { registerBuiltInModules } from "@/modules";
+import { AIAssistantPage } from "@/pages/AIAssistantPage";
 import { ActivityPage } from "@/pages/ActivityPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { IdeasVaultPage } from "@/pages/IdeasVaultPage";
 import { ModuleHostPage } from "@/pages/ModuleHostPage";
 import { ModuleManagerPage } from "@/pages/ModuleManagerPage";
-import { PlannedPage } from "@/pages/PlannedPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { WorkflowsPage } from "@/pages/WorkflowsPage";
 import { WorkspacesPage } from "@/pages/WorkspacesPage";
@@ -61,20 +61,7 @@ export function App() {
       case "workflows":
         return <WorkflowsPage />;
       case "ai-assistant":
-        return (
-          <PlannedPage
-            title="AI Assistant"
-            phase="Phase 5"
-            description="Optional local or API-backed orchestrator agent that uses approved FlowDeck tools."
-            icon={<Bot className="h-5 w-5" />}
-            highlights={[
-              "Provider-agnostic adapter architecture (Gemini, Anthropic, OpenAI, Ollama)",
-              "Tool calling with explicit approval for sensitive actions",
-              "Task planning and execution logs",
-              "Completely optional — core app stays 100% offline",
-            ]}
-          />
-        );
+        return <AIAssistantPage />;
     }
   };
 

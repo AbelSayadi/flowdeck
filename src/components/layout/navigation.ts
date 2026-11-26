@@ -44,7 +44,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "AI Assistant",
     icon: Bot,
     section: "platform",
-    plannedPhase: "Phase 5",
   },
   {
     id: "ideas-vault",

@@ -410,3 +410,115 @@ pub struct CommandOutput {
     pub stderr: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiProviderView {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub base_url: String,
+    pub model: String,
+    pub has_api_key: bool,
+    pub api_key_masked: String,
+    pub is_active: bool,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateAiProviderInput {
+    pub id: String,
+    pub base_url: String,
+    pub model: String,
+    pub api_key: Option<String>,
+    pub clear_api_key: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConversation {
+    pub id: String,
+    pub title: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiToolCall {
+    pub id: String,
+    pub tool_name: String,
+    pub args: serde_json::Value,
+    pub reason: String,
+    pub status: String,
+    pub result_summary: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiMessage {
+    pub id: String,
+    pub conversation_id: String,
+    pub role: String,
+    pub content: String,
+    pub plan: Vec<String>,
+    pub tool_calls: Vec<AiToolCall>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveAiMessageInput {
+    pub conversation_id: String,
+    pub role: String,
+    pub content: String,
+    pub plan: Vec<String>,
+    pub tool_calls: Vec<AiToolCall>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiTaskEntry {
+    pub id: String,
+    pub conversation_id: String,
+    pub tool_name: String,
+    pub args_json: String,
+    pub status: String,
+    pub result_summary: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordAiTaskInput {
+    pub conversation_id: String,
+    pub tool_name: String,
+    pub args_json: String,
+    pub status: String,
+    pub result_summary: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiHistoryMessage {
+    pub role: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiOrchestratorInput {
+    pub history: Vec<AiHistoryMessage>,
+    pub tools_prompt: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiOrchestratorResponse {
+    pub reply: String,
+    pub plan: Vec<String>,
+    pub tool_calls: Vec<AiToolCall>,
+    pub provider_name: String,
+    pub model: String,
+}
+

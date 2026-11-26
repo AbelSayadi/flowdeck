@@ -356,5 +356,118 @@ fn run_migrations(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Failed to record migration 4: {e}"))?;
     }
 
+    let applied_v5: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 5)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Failed to check migration 5: {e}"))?;
+
+    if !applied_v5 {
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS ai_providers (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                base_url TEXT NOT NULL,
+                model TEXT NOT NULL,
+                api_key TEXT NOT NULL DEFAULT '',
+                is_active INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ai_conversations (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ai_messages (
+                id TEXT PRIMARY KEY,
+                conversation_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                plan_json TEXT NOT NULL DEFAULT '[]',
+                tool_calls_json TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS ai_tasks (
+                id TEXT PRIMARY KEY,
+                conversation_id TEXT NOT NULL,
+                tool_name TEXT NOT NULL,
+                args_json TEXT NOT NULL DEFAULT '{}',
+                status TEXT NOT NULL,
+                result_summary TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_ai_messages_conv ON ai_messages(conversation_id, created_at ASC);
+            CREATE INDEX IF NOT EXISTS idx_ai_tasks_created ON ai_tasks(created_at DESC);",
+        )
+        .map_err(|e| format!("Failed to apply migration 5: {e}"))?;
+
+        let now = now_iso();
+        let seed_providers = [
+            (
+                "provider-ollama",
+                "Ollama (Local)",
+                "ollama",
+                "http://localhost:11434",
+                "llama3.2",
+                1,
+            ),
+            (
+                "provider-gemini",
+                "Google Gemini",
+                "gemini",
+                "https://generativelanguage.googleapis.com/v1beta",
+                "gemini-2.5-flash",
+                0,
+            ),
+            (
+                "provider-openai",
+                "OpenAI-Compatible",
+                "openai",
+                "https://api.openai.com/v1",
+                "gpt-4o-mini",
+                0,
+            ),
+            (
+                "provider-anthropic",
+                "Anthropic Claude",
+                "anthropic",
+                "https://api.anthropic.com/v1",
+                "claude-sonnet-4-20250514",
+                0,
+            ),
+        ];
+
+        for (id, name, kind, base_url, model, is_active) in seed_providers {
+            conn.execute(
+                "INSERT OR IGNORE INTO ai_providers (id, name, kind, base_url, model, api_key, is_active, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, '', ?6, ?7)",
+                params![id, name, kind, base_url, model, is_active, &now],
+            )
+            .map_err(|e| format!("Failed to seed AI provider {id}: {e}"))?;
+        }
+
+        log_activity(
+            conn,
+            "Applied database migration v5",
+            "system",
+            "Added AI provider, conversation, message, and task history tables.",
+        )?;
+
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) VALUES (5, ?1)",
+            params![now],
+        )
+        .map_err(|e| format!("Failed to record migration 5: {e}"))?;
+    }
+
     Ok(())
 }

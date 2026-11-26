@@ -1,4 +1,5 @@
 import {
+  Bot,
   Download,
   Palette,
   RotateCcw,
@@ -7,6 +8,7 @@ import {
   HardDrive,
 } from "lucide-react";
 import { useState } from "react";
+import { AIProvidersTab } from "@/components/settings/AIProvidersTab";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import {
@@ -31,7 +33,7 @@ const ACCENTS: { id: AccentColor; label: string; swatch: string }[] = [
   { id: "violet", label: "Violet", swatch: "bg-violet-400" },
 ];
 
-type SettingsTab = "appearance" | "dashboard" | "behavior" | "storage";
+type SettingsTab = "appearance" | "dashboard" | "ai" | "behavior" | "storage";
 
 export function SettingsPage() {
   const settings = useAppStore((s) => s.settings);
@@ -78,6 +80,7 @@ export function SettingsPage() {
           {[
             { id: "appearance" as const, label: "Appearance", icon: Palette },
             { id: "dashboard" as const, label: "Dashboard", icon: Sliders },
+            { id: "ai" as const, label: "AI Providers", icon: Bot },
             { id: "behavior" as const, label: "Behavior", icon: Shield },
             { id: "storage" as const, label: "Storage & Data", icon: HardDrive },
           ].map((item) => {
@@ -105,8 +108,7 @@ export function SettingsPage() {
             <div className="px-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-zinc-600">
               Later Phases
             </div>
-            {["Shortcuts (P3)", "AI Providers (P5)"].map(
-              (label) => (
+            {["Module Import (P6)", "Triggers (P7)"].map((label) => (
                 <div
                   key={label}
                   className="px-3 py-1.5 text-xs text-zinc-600"
@@ -263,6 +265,8 @@ export function SettingsPage() {
               </CardContent>
             </Card>
           )}
+
+          {tab === "ai" && <AIProvidersTab />}
 
           {tab === "behavior" && (
             <Card>
